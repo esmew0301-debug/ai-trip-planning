@@ -29,7 +29,7 @@ import { optimizeSequence, rankingWeights, type Candidate, type DriveFn, type La
 import type { FacilityKey, TravelerNeeds } from "@/types/experience";
 import { typicalCost } from "./intelligence/budget";
 import { minBudget, parseClock, parseContext, travelersOf } from "./intelligence/preferences";
-import { activitySlots, isFullPlanRequest, isSequenced, slotLabel, type ActivitySlot } from "./intelligence/sequence";
+import { activitySlots, isFullPlanRequest, isMealKind, isSequenced, slotLabel, type ActivitySlot } from "./intelligence/sequence";
 import type { TripPlanner } from "./planner";
 import {
   CATEGORY_REFS,
@@ -160,6 +160,8 @@ export function parsePreferences(input: string): TripPreferences {
   // Remove named-place text before keyword matching so "Sunset Cliffs" doesn't also imply "sunset".
   let stripped = t;
   for (const n of named) stripped = stripped.replace(n.alias, " ");
+  // "a coffee shop" is coffee, not shopping.
+  stripped = stripped.replace(/\b(coffee|tea|donut|doughnut|ice cream|juice) shops?\b/g, "$1");
 
   const interests: Interest[] = [];
   (Object.keys(INTEREST_WORDS) as Interest[]).forEach((k) => {
@@ -173,7 +175,10 @@ export function parsePreferences(input: string): TripPreferences {
   // A beach + a separate scenic/sunset request should yield two places; "coast" alone doesn't imply scenic.
   if (interests.length) recognized.push(interests.map((i) => INTEREST_LABEL[i]).join(", "));
 
-  const availableMinutes = parseDuration(t);
+  const dl = DRIVE_LIMIT.exec(t);
+  const maxDriveMinutes = dl ? parseNumber(dl[1]) : undefined;
+  if (maxDriveMinutes) recognized.push(`within ${maxDriveMinutes} min drive`);
+  const availableMinutes = parseDuration(dl ? t.replace(dl[0], " ") : t);
   if (availableMinutes) recognized.push(`about ${availableMinutes >= 60 ? `${+(availableMinutes / 60).toFixed(1)} hours` : `${availableMinutes} minutes`}`);
 
   let stopCount: number | undefined;
@@ -192,8 +197,12 @@ export function parsePreferences(input: string): TripPreferences {
   const namedPlaceIds = named.map((n) => n.id);
   if (namedPlaceIds.length) recognized.push(namedPlaceIds.map((id) => getPlace(id).name).join(", "));
 
-  return { raw: input, interests, availableMinutes, stopCount, minimizeDriving, preferHighRating, namedPlaceIds, recognized };
+  return { raw: input, interests, availableMinutes, stopCount, minimizeDriving, preferHighRating, namedPlaceIds, recognized, ...(maxDriveMinutes ? { maxDriveMinutes } : {}) };
 }
+
+/** "within a 10-minute drive", "less than 15 min away", "no more than 20 minutes from home". */
+const DRIVE_LIMIT =
+  /\b(?:within|under|less than|no more than|at most|max(?:imum)?(?: of)?)\s+(?:an?\s+)?(\d{1,3}|five|ten|fifteen|twenty|thirty)[- ]?(?:minutes?|mins?)(?:'s?)?(?:[- ](?:drive|driving|ride))?(?:\s+(?:drive|driving|ride|away|from (?:home|here)))?/;
 
 // ————————————————————————————————————————————— ordering
 
@@ -449,6 +458,136 @@ function quickDrive(ids: string[], originId: string | null = DEMO_ORIGIN.id): nu
 
 const timeOf = (ps: Place[], scale = 1) => quickDrive(ps.map((p) => p.id)) + ps.reduce((a, p) => a + p.visitMinutes * scale + plannedQueue(p.id), 0);
 
+// ————————————————————————————————————————————— intent & constraints
+
+/** The user asked for a whole day of suggestions, not just the activities they listed. */
+export function wantsFullDay(raw: string): boolean {
+  return /\b((?:full|whole|entire) day|day trip|all day|explore|sightseeing|show (?:me|us|them) around|things to do|fill (?:my|the|our) day|(?:a few|some) more (?:stops|places)|plan (?:my|our|a|the) (?:whole )?(?:day|weekend)|first (?:time|visit)|never been)\b/.test(raw);
+}
+
+/**
+ * Hard constraints on one step's candidates. Never empties the pool silently: if nothing satisfies a
+ * constraint, the best remaining option is kept and the plan says so.
+ *   · who's coming: places with a confirmed conflict (dogs not allowed, steep for limited walking…) go;
+ *     with a dog, places whose dog policy is known (official or reported) beat unconfirmed ones
+ *   · "within a 10-minute drive": measured from home
+ */
+function constrainPool(pool: Place[], role: string, ctx: TripContext, prefs: TripPreferences, drive: DriveFn, notes: string[]): Place[] {
+  let out = pool;
+  const needs = ctx.needs;
+  if (needs && Object.values(needs).some(Boolean)) {
+    const ok = out.filter((p) => suitability(p, needs).conflicts.length === 0);
+    if (ok.length) out = ok;
+    else if (out.length) notes.push(`${role}: every option conflicts with ${needsWords(needs)} — check the details`);
+    if (needs.dog && !needs.serviceAnimal) {
+      const known = out.filter((p) => {
+        const f = fact(p, "dogs");
+        return f.confidence !== "unknown" && f.ok;
+      });
+      if (known.length) out = known;
+      else if (out.length) notes.push(`${role}: no place with a known dog policy — the pick is marked “Dog policy not confirmed”`);
+    }
+  }
+  const limit = prefs.maxDriveMinutes;
+  if (limit && out.length) {
+    const near = out.filter((p) => drive(DEMO_ORIGIN.id, p.id).minutes <= limit);
+    if (near.length) out = near;
+    else {
+      const closest = [...out].sort((a, b) => drive(DEMO_ORIGIN.id, a.id).minutes - drive(DEMO_ORIGIN.id, b.id).minutes)[0];
+      notes.push(`${role}: nothing within ${limit} min of home — the closest is ${short(closest)}, ${Math.round(drive(DEMO_ORIGIN.id, closest.id).minutes)} min away`);
+      out = [closest];
+    }
+  }
+  return out;
+}
+
+const needsWords = (n: TravelerNeeds) =>
+  [n.dog && !n.serviceAnimal && "your dog", n.wheelchair && "wheelchair access", n.limitedWalking && "limited walking", n.seniors && !n.limitedWalking && "seniors", n.toddler ? "a toddler" : n.children && "children", n.stroller && "a stroller"]
+    .filter(Boolean)
+    .join(", ");
+
+/** "your parents", "your grandparents", "seniors" — the user's own words where possible. */
+function seniorWords(raw: string): string {
+  const m = /\b(?:my|our) (parents|grandparents|grandma|grandpa|mom and dad|in-laws)\b/.exec(raw);
+  return m ? `your ${m[1]}` : /\bgrandparents?\b/.test(raw) ? "your grandparents" : "older travelers";
+}
+
+/** What a place is, in a few words, from its catalogue tags (never from demo ratings). */
+const TAG_PHRASE: [string, string][] = [
+  ["off-leash", "Off-leash dog beach"],
+  ["panorama", "Panoramic views over the city and coast"],
+  ["cliffs", "Coastal cliffs above the ocean"],
+  ["lighthouse", "Lighthouse with bay and ocean views"],
+  ["sea lions", "Sea lions and a sheltered cove"],
+  ["seals", "Seals on a small sheltered beach"],
+  ["skyline", "Bay and skyline views"],
+  ["hike", "Clifftop trails above the ocean"],
+  ["ship", "Aircraft-carrier museum on the bay"],
+  ["gardens", "Gardens and museums"],
+  ["history", "Historic old town"],
+  ["food hall", "Shops and a food hall"],
+  ["mall", "Large mall"],
+  ["waterfront", "Waterfront shops and paths"],
+  ["swim", "Calm water for swimming"],
+  ["pier", "Beach beside the pier"],
+  ["ocean view", "Ocean-view patio"],
+];
+const whatItIs = (p: Place) => TAG_PHRASE.find(([t]) => p.tags.includes(t))?.[1];
+
+/**
+ * Why THIS place suits THIS request: the most relevant need (dog, parents, wheelchair, toddler) with
+ * its source, else what the place is; then how it fits the route. Unconfirmed facts are said to be
+ * unconfirmed. Short: one or two lines in the sidebar.
+ */
+function stopReason(place: Place, slot: ActivitySlot, prev: Place, driveMin: number, ctx: TripContext, prefs: TripPreferences, pol: CostPolicy): string {
+  const raw = normalize(prefs.raw);
+  const needs = ctx.needs ?? {};
+  let fit: string | undefined;
+  if (needs.dog && !needs.serviceAnimal) {
+    const f = fact(place, "dogs");
+    if (f.confidence === "unknown") fit = "Dog policy not confirmed — check before you go";
+    else if (f.ok && place.tags.includes("off-leash")) fit = `Dogs off-leash at all hours (${f.sourceShort ?? "demo data"}) — room to play with other dogs`;
+    else if (f.ok && f.confidence === "reported") fit = `${f.value} (reported, not confirmed)`;
+    else if (f.ok && f.confidence === "verified") fit = `${f.value} (${f.sourceShort ?? "verified"})`;
+    else if (f.ok) fit = `Dogs: ${f.value!.toLowerCase()} (demo data — check first)`;
+    else fit = `Dogs: ${f.value!.toLowerCase()}`;
+  } else if (needs.wheelchair || needs.limitedWalking || needs.seniors) {
+    const who = needs.wheelchair ? "wheelchair users" : seniorWords(raw);
+    const food = isMealPlace(place) || place.category === "coffee";
+    const f = fact(place, food ? "stepFree" : "walking");
+    const what = whatItIs(place);
+    if (f.confidence !== "unknown" && f.ok) fit = `${what ? `${what}; ` : ""}${f.value!.toLowerCase()} — easy for ${who}${f.confidence === "estimated" ? " (estimate)" : f.confidence === "demo" ? " (demo data)" : ""}`;
+    else fit = `${what ? `${what}. ` : ""}Access for ${who} not confirmed`;
+  } else if (needs.toddler || needs.stroller || needs.children) {
+    const food = isMealPlace(place) || place.category === "coffee";
+    const f = fact(place, food ? "highChairs" : "stroller");
+    if (f.confidence !== "unknown" && f.ok) fit = `${food ? "High chairs" : "Stroller-friendly"}: ${f.value!.toLowerCase()}${f.confidence === "demo" ? " (demo data)" : f.confidence === "estimated" ? " (estimate)" : ""}`;
+  }
+  if (!fit) {
+    const meal = isMealKind(slot.kind);
+    if (slot.kind === "named") fit = "You asked for this place";
+    else if (meal && slot.cuisine) fit = `${slot.cuisine[0].toUpperCase()}${slot.cuisine.slice(1)} for ${slot.kind}, as you asked`;
+    else if (slot.kind === "sunset") fit = `${whatItIs(place) ?? "West-facing coast"} — there before sunset (${formatClock(SUNSET_MINUTES)})`;
+    else if (meal) {
+      const cuisine = ["italian", "seafood", "mexican", "tacos", "pizza", "vegan"].find((c) => place.tags.includes(c));
+      fit = place.tags.includes("brunch") && slot.kind === "brunch" ? (whatItIs(place) ?? "Serves brunch") : cuisine ? `${cuisine[0].toUpperCase()}${cuisine.slice(1)} for ${slot.kind}` : `Sit-down ${slot.kind}`;
+    } else fit = whatItIs(place);
+  }
+  const bits: string[] = [];
+  if (fit) bits.push(fit);
+  // Route fit: short hop from the previous stop; the drive limit from home when one was given.
+  if (prefs.maxDriveMinutes) bits.push(`${driveMin} min from home — within your ${prefs.maxDriveMinutes}-minute limit`);
+  else if (prev.id !== DEMO_ORIGIN.id) bits.push(`${driveMin} min from ${short(prev)}`);
+  if (pol.low) {
+    const c = typicalCost(place.id, pol.groupSize);
+    if (c === 0) bits.push("free");
+    else if (c !== undefined) bits.push(`about $${Math.round(c)}/person (demo price)`);
+  }
+  if (!bits.length) bits.push(`${driveMin} min from home`);
+  const out = bits.join(" · ");
+  return `${out[0].toUpperCase()}${out.slice(1)}.`;
+}
+
 // ————————————————————————————————————————————— step-by-step requests
 
 /** The request's activity structure, with named places (and the airport) found first. */
@@ -468,7 +607,11 @@ const cuisineMatch = (p: Place, cuisine: string) =>
       ? p.category === "italian" || p.tags.includes("italian") || p.tags.includes("pizza")
       : p.tags.includes(cuisine) || (cuisine === "mexican" && p.tags.includes("tacos"));
 
-const MEAL_TIME: Partial<Record<ActivitySlot["kind"], number>> = { breakfast: 8 * 60 + 30, lunch: 12 * 60 + 30, dinner: 18 * 60 + 30 };
+/** A place that lists the meals it serves (breakfast / brunch / lunch / dinner tags) is only offered for those. */
+const MEAL_TAGS = ["breakfast", "brunch", "lunch", "dinner"];
+const servesMeal = (p: Place, meal: string) => !p.tags.some((t) => MEAL_TAGS.includes(t)) || p.tags.includes(meal);
+
+const MEAL_TIME: Partial<Record<ActivitySlot["kind"], number>> = { breakfast: 8 * 60 + 30, brunch: 10 * 60 + 45, lunch: 12 * 60 + 30, dinner: 18 * 60 + 30 };
 
 function fitsSlot(p: Place, slot: ActivitySlot): boolean {
   switch (slot.kind) {
@@ -476,11 +619,16 @@ function fitsSlot(p: Place, slot: ActivitySlot): boolean {
       return p.category === "coffee";
     case "breakfast":
       return p.category === "coffee" || (isMealPlace(p) && p.tags.some((t) => t === "breakfast" || t === "brunch"));
+    case "brunch":
+      // A brunch is a sit-down meal at a place that serves it — not a coffee shop.
+      return isMealPlace(p) && p.tags.includes("brunch");
+    case "museum":
+      // A museum request means a museum (the zoo is not one).
+      return !p.tags.includes("zoo") && (p.category === "museum" || p.tags.includes("museum"));
     case "lunch":
     case "dinner":
-      return isMealPlace(p) && (!p.hours || isOpenAt(p, MEAL_TIME[slot.kind]!));
+      return isMealPlace(p) && servesMeal(p, slot.kind) && (!p.hours || isOpenAt(p, MEAL_TIME[slot.kind]!));
     case "beach":
-    case "museum":
     case "park":
     case "shopping":
     case "scenic":
@@ -491,8 +639,8 @@ function fitsSlot(p: Place, slot: ActivitySlot): boolean {
   }
 }
 
-const isMealRole = (role?: string) => !!role && /\b(lunch|dinner|breakfast)\b/i.test(role);
-const roleIs = (role: string | undefined, meal: "lunch" | "dinner" | "breakfast") => !!role && new RegExp(`\\b${meal}\\b`, "i").test(role);
+const isMealRole = (role?: string) => !!role && /\b(lunch|dinner|breakfast|brunch)\b/i.test(role);
+const roleIs = (role: string | undefined, meal: "lunch" | "dinner" | "breakfast" | "brunch") => !!role && new RegExp(`\\b${meal}\\b`, "i").test(role);
 
 /**
  * Departure and visit lengths for an ordered day: lunch near noon, dinner from 5:30 PM, a fixed-time
@@ -507,14 +655,16 @@ function timeSequence(
   const d = new Map(durations);
   const fixedStart = fixed ? new Map([[fixed.id, fixed.at]]) : undefined;
   const offsets = estArrivals(ids, 0, DEMO_ORIGIN.id, d);
-  const idx = (m: "lunch" | "dinner" | "breakfast") => roles.findIndex((r) => roleIs(r, m));
+  const idx = (m: "lunch" | "dinner" | "breakfast" | "brunch") => roles.findIndex((r) => roleIs(r, m));
   const fi = fixed ? ids.indexOf(fixed.id) : -1;
   let depart =
     fi >= 0
       ? fixed!.at - REQUIRED_BUFFER - offsets[fi]
       : idx("breakfast") >= 0
         ? 8 * 60 - offsets[idx("breakfast")]
-        : idx("lunch") >= 0
+        : idx("brunch") >= 0
+          ? 10 * 60 + 45 - offsets[idx("brunch")]
+          : idx("lunch") >= 0
           ? 12 * 60 - offsets[idx("lunch")]
           : idx("dinner") >= 0
             ? 18 * 60 - offsets[idx("dinner")]
@@ -553,8 +703,18 @@ function planSequence(prefs: TripPreferences, base: { id?: string; date?: string
   const missing: string[] = [];
   const airport = req ? getPlace(req.placeId) : findPlace("san-airport");
 
+  const drive: DriveFn = (a, b) => {
+    const r = roadDrive(a, b);
+    if (r) return { ...r, source: "road" };
+    const pa = getPlace(a);
+    const pb = getPlace(b);
+    return { minutes: straightLineMinutes(pa, pb), km: (haversineMeters(pa.coordinate, pb.coordinate) / 1000) * 1.35, source: "estimate" };
+  };
+  const constraintNotes: string[] = [];
+
   // 1. One layer per requested step. Hard constraints here: activity/cuisine, open at the meal time
-  //    (fitsSlot), needs and numeric budget caps (costPenalty = Infinity).
+  //    (fitsSlot), who is coming (dog, parents, wheelchair… — places that conflict are ruled out), the
+  //    drive limit, and numeric budget caps (costPenalty = Infinity).
   const steps0: { slot: ActivitySlot; role: string; layer: Layer }[] = [];
   for (const slot of seq) {
     const role = slotLabel(slot, req?.purpose);
@@ -563,15 +723,18 @@ function planSequence(prefs: TripPreferences, base: { id?: string; date?: string
       steps0.push({ slot, role, layer: { role, candidates: [{ id: fixed.id, name: fixed.name }] } });
       continue;
     }
-    const meal = slot.kind === "lunch" || slot.kind === "dinner" || slot.kind === "breakfast";
+    const meal = isMealKind(slot.kind);
     let pool = DESTINATIONS.filter((p) => !used.has(p.id) && p.category !== "airport" && fitsSlot(p, slot));
     if (slot.cuisine && pool.some((p) => cuisineMatch(p, slot.cuisine!))) pool = pool.filter((p) => cuisineMatch(p, slot.cuisine!));
+    pool = constrainPool(pool, role, ctx, prefs, drive, constraintNotes);
     const cands: Candidate[] = pool
       .map((p) => {
         const pen = costPenalty(p, pol);
         let penalty = meal && pol.low ? pen * 1.6 : pen;
         if (pol.low && p.tags.includes("budget")) penalty -= 6;
         if (slot.cuisine && !cuisineMatch(p, slot.cuisine)) penalty += 30;
+        // "a museum", "the beach": the real thing first ("a park with museums" only if nothing else fits).
+        if ((slot.kind === "museum" || slot.kind === "beach" || slot.kind === "shopping") && p.category !== slot.kind) penalty += 15;
         return { id: p.id, name: p.name, rating: p.rating, ratingCount: p.userRatingCount, cost: typicalCost(p.id, pol.groupSize), penalty };
       })
       .filter((c) => Number.isFinite(c.penalty));
@@ -585,13 +748,6 @@ function planSequence(prefs: TripPreferences, base: { id?: string; date?: string
   }
 
   // 2. Compare whole routes (Home → … → Home) by measured road driving time, rating and price.
-  const drive: DriveFn = (a, b) => {
-    const r = roadDrive(a, b);
-    if (r) return { ...r, source: "road" };
-    const pa = getPlace(a);
-    const pb = getPlace(b);
-    return { minutes: straightLineMinutes(pa, pb), km: (haversineMeters(pa.coordinate, pb.coordinate) / 1000) * 1.35, source: "estimate" };
-  };
   const live = steps0.filter((x) => x.layer.candidates.length);
   const opt = optimizeSequence(DEMO_ORIGIN.id, live.map((x) => x.layer), DEMO_ORIGIN.id, drive, rankingWeights({ lessDriving: prefs.minimizeDriving, goodRatings: prefs.preferHighRating }));
   let prev: Place = DEMO_ORIGIN;
@@ -600,12 +756,7 @@ function planSequence(prefs: TripPreferences, base: { id?: string; date?: string
     if (!place) return;
     let reason: string;
     if (x.slot.kind === "airport") reason = req ? (req.purpose === "pickup" ? "Required: airport pickup." : "Required: airport drop-off.") : "You asked to go to the airport.";
-    else if (x.slot.kind === "named") reason = "You asked for this place.";
-    else {
-      const meal = x.slot.kind === "lunch" || x.slot.kind === "dinner" || x.slot.kind === "breakfast";
-      const c = typicalCost(place.id, pol.groupSize);
-      reason = `${x.role}: ${Math.max(1, Math.round(drive(prev.id, place.id).minutes))} min drive from ${short(prev)}${meal && c !== undefined ? ` · about $${Math.round(c)}/person (demo price)` : c === 0 ? " · free" : ""}.`;
-    }
+    else reason = stopReason(place, x.slot, prev, Math.max(1, Math.round(drive(prev.id, place.id).minutes)), ctx, prefs, pol);
     used.add(place.id);
     picks.push({ place, slot: x.slot, role: x.role, reason });
     prev = place;
@@ -618,7 +769,8 @@ function planSequence(prefs: TripPreferences, base: { id?: string; date?: string
   const fixed = req && reqAt !== undefined && ids.includes(req.placeId) ? { id: req.placeId, at: reqAt, purpose: req.purpose } : undefined;
   const { depart, durations, notes } = timeSequence(ids, roles, base0, fixed);
 
-  steps.push(`Kept your order: ${roles.join(" → ")}`);
+  steps.push(`Planned exactly what you asked for, in your order: ${roles.join(" → ")}${picks.length === 1 ? " (one stop)" : ""}`);
+  steps.push(...constraintNotes);
   steps.push(
     `Compared ${dg.evaluated.toLocaleString("en-US")} combinations by ${dg.legSource === "road" ? "road" : "estimated"} driving time: ${dg.chosen.driveMinutes} min of driving in total` +
       (dg.ratingOnly.driveMinutes > dg.chosen.driveMinutes + 2 ? ` (choosing by rating alone: ${dg.ratingOnly.driveMinutes} min)` : ""),
@@ -728,10 +880,15 @@ export function generateTrip(prefs: TripPreferences, base?: { id?: string; date?
   const hasNeeds = Object.values(needs).some(Boolean);
   const constrained = pol.low || pol.cap !== undefined || ctx.firstTimeVisitor || ctx.requiredStops.length > 0 || placeIds.length > 0 || hasNeeds;
 
-  // —— Step-by-step requests ("airport, then coffee, lunch, beach, seafood dinner"): the user's structure first ——
+  // —— Intent first. A request that names its activities ("the beach, then brunch", "a coffee shop",
+  //    "a museum, lunch and shopping") gets exactly those stops, in the user's order — never padded with
+  //    unrelated sights. Only an open request ("plan my day", "show me around", "a full day") is filled. ——
   if (!placeIds.length) {
     const seq = requestSequence(prefs.raw);
-    if (isSequenced(seq, raw)) return planSequence(prefs, base, ctx, steps, seq);
+    // A fixed-time pickup without a step-by-step order keeps the day planner: it schedules the hours
+    // around the fixed time (sunset last, dinner at dinner time), which a plain list can't.
+    const timedPickup = ctx.requiredStops.some((r) => r.scheduledTime);
+    if (seq.length && (isSequenced(seq, raw) || (!wantsFullDay(raw) && !timedPickup))) return planSequence(prefs, base, ctx, steps, seq);
   }
 
   // —— required stop (hard constraint): the first fixed-time obligation anchors the day ——
@@ -807,7 +964,7 @@ export function generateTrip(prefs: TripPreferences, base?: { id?: string; date?
         continue;
       }
     }
-    const pool = DESTINATIONS.filter((p) => isMealPlace(p) && !exclude.has(p.id));
+    const pool = DESTINATIONS.filter((p) => isMealPlace(p) && !exclude.has(p.id) && servesMeal(p, m));
     const anchor = chosen.length ? chosen : [DEMO_ORIGIN];
     const ranked = pool
       .map((p) => ({ p, s: (p.rating ?? 4) * 10 - Math.min(...anchor.map((a) => km(a, p))) * 0.8 - costPenalty(p, pol) * (pol.low ? 1.6 : 1) + (pol.low && p.tags.includes("budget") ? 6 : 0) }))
@@ -1125,7 +1282,7 @@ export function suggestAlternatives(
   // A replacement should not add driving to a route that was already chosen for it.
   const w = rankingWeights({ lessDriving: true });
   return pool
-    .filter((p) => !meal || meal === "breakfast" || !p.hours || isOpenAt(p, MEAL_TIME[meal]!))
+    .filter((p) => !meal || meal === "breakfast" || (servesMeal(p, meal) && (!p.hours || isOpenAt(p, MEAL_TIME[meal]!))))
     .map((p) => {
       const dm = detour(p);
       const pen = ctx ? costPenalty(p, pol) : 0;
@@ -1237,7 +1394,7 @@ function needsNote(p: Place, ctx?: TripContext): string | undefined {
   if (ctx.needs.limitedWalking || ctx.needs.wheelchair || ctx.needs.seniors) keys.push("stepFree", "walking");
   for (const k of keys) {
     const f = fact(p, k);
-    if (f.confidence !== "unknown" && f.ok) return `${f.label.toLowerCase()}: ${f.value!.toLowerCase()}${f.confidence === "demo" ? " (demo data)" : f.confidence === "estimated" ? " (estimate)" : ""}`;
+    if (f.confidence !== "unknown" && f.ok) return `${f.label.toLowerCase()}: ${f.value!.toLowerCase()}${f.confidence === "demo" ? " (demo data)" : f.confidence === "estimated" ? " (estimate)" : f.confidence === "reported" ? " (reported, not confirmed)" : ""}`;
   }
   if (s.unconfirmed.length) return `${s.unconfirmed.join(", ").toLowerCase()} not confirmed — check with the venue`;
   return undefined;
@@ -1263,7 +1420,15 @@ function answerQuestion(t: string, trip: Trip): TripRevision | null {
   if (!target) return { kind: "answer", message: "Which stop do you mean?", details: [] };
   const f = fact(target.place, key);
   const name = target.place.name;
-  const src = f.confidence === "verified" ? "Google Maps" : f.confidence === "demo" ? "demo data" : "planning estimate";
+  const src = f.sourceShort
+    ? f.confidence === "reported"
+      ? `reported by ${f.sourceShort}, not confirmed by the venue`
+      : f.sourceShort
+    : f.confidence === "verified"
+      ? "Google Maps"
+      : f.confidence === "demo"
+        ? "demo data"
+        : "planning estimate";
   const details: string[] = [];
   if (key === "dogs") details.push(SERVICE_ANIMAL_NOTE);
   const site = target.place.websiteUri ?? practicalInfo(target.place.id).bookingUrl?.value;

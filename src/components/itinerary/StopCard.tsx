@@ -144,6 +144,8 @@ export function StopRow(props: Props) {
               <span className="dot"> · </span>
               <span className="stop-card__time">{stop.plannedDurationMinutes} min</span>
             </p>
+            {/* Why this place, for this request — always visible, right under the schedule line. */}
+            {stop.reason && !req && <p className="stop-card__why">{stop.reason}</p>}
             {req && (
               <p className={`stop-card__req ${req.scheduledMinutes === undefined ? "is-missing" : ""}`}>
                 {req.locked && <IconLock size={13} />}

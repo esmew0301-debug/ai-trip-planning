@@ -165,6 +165,7 @@ function unknownInfo(): PracticalInfo {
 
 export const CONFIDENCE_LABEL: Record<string, string> = {
   verified: "Verified",
+  reported: "Reported",
   estimated: "Estimate",
   user_provided: "You entered",
   demo: "Demo data",

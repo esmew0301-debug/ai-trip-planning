@@ -87,6 +87,10 @@ export const NUMBER_WORDS: Record<string, number> = {
   six: 6,
   seven: 7,
   eight: 8,
+  ten: 10,
+  fifteen: 15,
+  twenty: 20,
+  thirty: 30,
   half: 0.5,
 };
 

@@ -15,9 +15,20 @@ import type { DataConfidence } from "@/types/constraints";
 import type { FacilityKey, TravelerNeeds } from "@/types/experience";
 import type { Place } from "@/types/place";
 
-export type Fact = { key: FacilityKey; label: string; value?: string; ok?: boolean; confidence: DataConfidence; source: string };
+export type Fact = {
+  key: FacilityKey;
+  label: string;
+  value?: string;
+  ok?: boolean;
+  confidence: DataConfidence;
+  source: string;
+  /** A few words naming the source for compact UI ("City of San Diego", "BringFido & local guides"). */
+  sourceShort?: string;
+  /** Link to the source, where there is one. */
+  sourceUrl?: string;
+};
 
-type Entry = { value: string; ok: boolean; note?: string };
+type Entry = { value: string; ok: boolean; note?: string; confidence?: DataConfidence; source?: string; sourceShort?: string; sourceUrl?: string; checked?: string };
 const DEMO = "Demo fixture — check with the venue";
 const EST = "Planning estimate from the terrain";
 
@@ -44,10 +55,56 @@ const WALKING: Record<string, Entry> = {
   gaslamp: { value: "Flat sidewalks", ok: true },
 };
 
-/** Sparse demo fixtures. Absence = not confirmed. */
+/**
+ * Dog policies. Researched entries carry their source and confidence:
+ *   verified — an official source (City of San Diego). Checked 2026-12-08.
+ *   reported — third-party listings / reviews only (not confirmed by the venue).
+ * The rest are demo fixtures. Absence = not confirmed. Policies change: the UI says so.
+ */
+const SD_DOGS = "https://www.sandiego.gov/park-and-recreation/parks/dogs/leashfree";
+const SD_BEACH_RULES = "https://www.sandiego.gov/park-and-recreation/parks/rules/rulesanimals";
+const CITY_BEACH: Entry = {
+  value: "Not allowed 9 AM–6 PM (Apr–Oct) or 9 AM–4 PM (Nov–Mar); leashed outside those hours",
+  ok: false,
+  confidence: "verified",
+  source: "City of San Diego beach rules (Municipal Code §63.20.12)",
+  sourceShort: "City of San Diego",
+  sourceUrl: SD_BEACH_RULES,
+  checked: "2026-12-08",
+};
 const DOGS: Record<string, Entry> = {
-  "ocean-beach-pier": { value: "Dog Beach is next to the pier (leash rules on the pier)", ok: true },
-  "coronado-beach": { value: "Dog beach at the north end only", ok: true },
+  "ob-dog-beach": {
+    value: "Off-leash at all hours",
+    ok: true,
+    confidence: "verified",
+    source: "City of San Diego — approved leash-free locations (Dog Beach, open 24 hours)",
+    sourceShort: "City of San Diego",
+    sourceUrl: SD_DOGS,
+    checked: "2026-12-08",
+  },
+  "ocean-beach-pier": CITY_BEACH,
+  "pacific-beach": CITY_BEACH,
+  "la-jolla-shores": CITY_BEACH,
+  "la-jolla-cove": CITY_BEACH,
+  "ob-surf-lodge": {
+    value: "Dogs welcome on the patio",
+    ok: true,
+    confidence: "reported",
+    source: "Reported by San Diego Reader, Sandiego Lineup and BringFido — not confirmed by the restaurant",
+    sourceShort: "listings & reviews",
+    sourceUrl: "https://www.bringfido.com/restaurant/breakfast/city/san_diego_ca_us/",
+    checked: "2026-12-08",
+  },
+  "breakfast-republic-ob": {
+    value: "Dogs welcome on the back patio",
+    ok: true,
+    confidence: "reported",
+    source: "Reported by Fodor's and BringFido reviews — not confirmed by the restaurant",
+    sourceShort: "listings & reviews",
+    sourceUrl: "https://www.fodors.com/world/north-america/usa/california/san-diego/restaurants/reviews/breakfast-republic-s921280",
+    checked: "2026-12-08",
+  },
+  "coronado-beach": { value: "Only at Dog Beach, the north end — not on the main beach", ok: false, confidence: "reported", source: "Reported by dog-travel guides; check with the City of Coronado", sourceShort: "travel guides" },
   "point-loma-seafoods": { value: "Outdoor patio allowed", ok: true },
   "liberty-station": { value: "Outdoor areas, leashed", ok: true },
   "taco-stand": { value: "Outdoor seating", ok: true },
@@ -80,7 +137,17 @@ const LABEL: Record<FacilityKey, string> = {
 };
 
 function demoFact(key: FacilityKey, e: Entry | undefined, conf: DataConfidence = "demo", source = DEMO): Fact {
-  return e ? { key, label: LABEL[key], value: e.value, ok: e.ok, confidence: conf, source } : { key, label: LABEL[key], confidence: "unknown", source: "No data source" };
+  if (!e) return { key, label: LABEL[key], confidence: "unknown", source: "No data source" };
+  return {
+    key,
+    label: LABEL[key],
+    value: e.value,
+    ok: e.ok,
+    confidence: e.confidence ?? conf,
+    source: e.source ? `${e.source}${e.checked ? ` · checked ${e.checked}` : ""}` : source,
+    ...(e.sourceShort ? { sourceShort: e.sourceShort } : {}),
+    ...(e.sourceUrl ? { sourceUrl: e.sourceUrl } : {}),
+  };
 }
 
 const yn = (key: FacilityKey, v: boolean | undefined, yes: string, no: string): Fact =>
@@ -150,10 +217,11 @@ export function suitability(place: Place, needs: TravelerNeeds | undefined): { s
   const out = { score: 0, conflicts: [] as string[], unconfirmed: [] as string[] };
   for (const f of goodToKnow(place, needs)) {
     // A dog can't simply be left behind: dog rules weigh most; unknown is not a "no", but it is a risk.
+    // An official ("verified") yes counts more than a reported one, which counts more than demo data.
     if (f.confidence === "unknown") {
       out.score -= f.key === "dogs" ? 12 : 2;
       out.unconfirmed.push(f.label);
-    } else if (f.ok) out.score += f.key === "dogs" ? 15 : 5;
+    } else if (f.ok) out.score += f.key === "dogs" ? (f.confidence === "verified" ? 22 : f.confidence === "reported" ? 18 : 15) : 5;
     else {
       out.score -= 30;
       out.conflicts.push(`${f.label}: ${f.value}`);

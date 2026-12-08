@@ -173,7 +173,7 @@ export function parseContext(text: string, prev: TripContext | undefined, placeI
       said.push(label);
     }
   };
-  flag("seniors", /\b(elderly|grandparents?|grandma|grandpa|grandmother|grandfather|seniors?|older (?:parents|relatives)|aging parents)\b/, "seniors");
+  flag("seniors", /\b(elderly|grandparents?|grandma|grandpa|grandmother|grandfather|seniors?|older (?:parents|relatives)|aging parents|(?:my|our|his|her|their) (?:parents|in-laws)|mom and dad)\b/, "seniors");
   flag("limitedWalking", /\b(avoid (?:too much |a lot of |much )?walking|not (?:too )?much walking|(?:less|minimal|little) walking|limited mobility|bad knees|can'?t walk (?:far|much|long)|uses? a (?:cane|walker))\b/, "little walking");
   flag("wheelchair", /\bwheelchairs?\b/, "wheelchair access");
   flag("children", /\b(kids?|children|child|son|daughter|toddlers?|babies|baby|infant|family with)\b/, "children");

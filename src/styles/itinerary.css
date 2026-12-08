@@ -1373,6 +1373,14 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+/* Recommendation reason: muted amber, one or two lines, under the schedule line. */
+.stop-card__why {
+  margin: 0.4rem 0 0;
+  font-size: 1.45rem;
+  line-height: 1.35;
+  color: #c9a467;
+  overflow-wrap: anywhere;
+}
 .stop-card__when {
   margin: 0.3rem 0 0;
   font-size: 1.55rem;

@@ -23,6 +23,8 @@ export type TripPreferences = {
   minimizeDriving: boolean;
   /** "good ratings", "best rated": rating counts more when choosing places. */
   preferHighRating?: boolean;
+  /** "within a 10-minute drive", "no more than 15 minutes away": the longest drive from home to any stop. */
+  maxDriveMinutes?: number;
   /** Places the user named explicitly (place ids). */
   namedPlaceIds: string[];
   /** Human-readable record of what the parser recognised (shown to user). */

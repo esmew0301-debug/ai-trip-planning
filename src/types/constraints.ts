@@ -5,7 +5,8 @@
  */
 
 /** How much a fact can be trusted. Shown next to every price, booking or wait-time claim. */
-export type DataConfidence = "verified" | "estimated" | "user_provided" | "demo" | "unknown";
+/** "reported" = third-party listings or reviews (e.g. BringFido), not confirmed by the venue or an authority. */
+export type DataConfidence = "verified" | "reported" | "estimated" | "user_provided" | "demo" | "unknown";
 
 /** A value with its provenance. `value` is undefined when the fact is unknown. */
 export type Sourced<T> = {

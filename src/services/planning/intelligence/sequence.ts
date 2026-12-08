@@ -10,6 +10,7 @@ export type ActivityKind =
   | "airport"
   | "coffee"
   | "breakfast"
+  | "brunch"
   | "lunch"
   | "dinner"
   | "beach"
@@ -32,7 +33,8 @@ export type ActivitySlot = {
 const PATTERNS: [Exclude<ActivityKind, "named">, RegExp][] = [
   ["airport", /\b(airport|pick(?:ing)? (?:\w+ ){0,3}up|pickup|drop(?:ping)? (?:\w+ ){0,3}off|drop-off)\b/],
   ["coffee", /\b(coffee|cafe|café|espresso|latte)\b/],
-  ["breakfast", /\b(breakfast|brunch)\b/],
+  ["brunch", /\bbrunch\b/],
+  ["breakfast", /\bbreakfast\b/],
   ["lunch", /\blunch\b/],
   ["dinner", /\b(dinner|supper)\b/],
   ["beach", /\b(beach|beaches)\b/],
@@ -40,7 +42,7 @@ const PATTERNS: [Exclude<ActivityKind, "named">, RegExp][] = [
   ["park", /\b(?:a|the|some) park\b|\bparks\b/],
   ["shopping", /\b(shopping|shops|mall|boutiques)\b/],
   ["sunset", /\bsunset\b/],
-  ["scenic", /\b(viewpoint|lookout|scenic views?)\b/],
+  ["scenic", /\b(viewpoints?|lookouts?|scenic|ocean views?|coastal(?: views?)?|the coast(?:line)?|views? of the (?:ocean|coast|city|bay))\b/],
 ];
 
 const CUISINES: [string, RegExp][] = [
@@ -65,15 +67,16 @@ export function activitySlots(text: string, named: { id: string; at: number; ali
     if (m) slots.push({ kind, at: m.index });
   }
   // "tacos", "somewhere to eat" without lunch/dinner: still a meal stop (dinner in the evening, else lunch).
-  if (!slots.some((s) => s.kind === "lunch" || s.kind === "dinner" || s.kind === "breakfast")) {
+  if (!slots.some((s) => isMealKind(s.kind))) {
     const m = /\b(seafood|tacos?|pizza|pasta|sushi|italian|mexican|restaurant|somewhere to eat|place to eat|grab (?:a )?(?:bite|food)|eat)\b/.exec(t);
     if (m) slots.push({ kind: /\b(evening|tonight|night)\b/.test(t) ? "dinner" : "lunch", at: m.index });
   }
   slots.sort((a, b) => a.at - b.at);
+  reorderAfterBefore(t, slots);
 
   // Cuisine words attach to the meal they are said with ("seafood for dinner", "a seafood lunch"),
   // else to dinner, else to the only meal.
-  const meals = slots.filter((s) => s.kind === "lunch" || s.kind === "dinner" || s.kind === "breakfast");
+  const meals = slots.filter((s) => isMealKind(s.kind));
   for (const [cuisine, re] of CUISINES) {
     const m = re.exec(t);
     if (!m || !meals.length) continue;
@@ -85,6 +88,25 @@ export function activitySlots(text: string, named: { id: string; at: number; ali
     if (!target.cuisine) target.cuisine = cuisine;
   }
   return slots;
+}
+
+export const isMealKind = (k: ActivityKind) => k === "breakfast" || k === "brunch" || k === "lunch" || k === "dinner";
+
+/**
+ * "brunch after the beach", "the beach before brunch": `X after Y` means Y comes first. Text order
+ * already handles "first … then", "before" and "followed by"; only a plain "after" (not "after that",
+ * "afterwards") between two activities reverses them. Keeps each slot's offset; reorders the array.
+ */
+function reorderAfterBefore(t: string, slots: ActivitySlot[]) {
+  const re = /\bafter(?!\s+that|wards)\b/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(t))) {
+    const i = slots.findIndex((s, k) => s.at < m!.index && (slots[k + 1]?.at ?? Infinity) > m!.index);
+    if (i < 0 || i + 1 >= slots.length) continue;
+    const [a, b] = [slots[i], slots[i + 1]];
+    slots[i] = b;
+    slots[i + 1] = a;
+  }
 }
 
 const SEQUENCE_WORDS = /\b(then|first|after that|afterwards|followed by|before|finally|and end|end with|start with)\b/;
@@ -107,6 +129,7 @@ export const SLOT_LABEL: Record<ActivityKind, string> = {
   airport: "Pickup",
   coffee: "Coffee",
   breakfast: "Breakfast",
+  brunch: "Brunch",
   lunch: "Lunch",
   dinner: "Dinner",
   beach: "Beach",
@@ -120,6 +143,6 @@ export const SLOT_LABEL: Record<ActivityKind, string> = {
 
 export function slotLabel(s: ActivitySlot, purpose?: string): string {
   if (s.kind === "airport") return purpose === "dropoff" ? "Drop-off" : "Pickup";
-  if (s.cuisine && (s.kind === "lunch" || s.kind === "dinner")) return `${s.cuisine[0].toUpperCase()}${s.cuisine.slice(1)} ${s.kind}`;
+  if (s.cuisine && (s.kind === "lunch" || s.kind === "dinner" || s.kind === "brunch")) return `${s.cuisine[0].toUpperCase()}${s.cuisine.slice(1)} ${s.kind}`;
   return SLOT_LABEL[s.kind];
 }

@@ -258,7 +258,18 @@ function GoodToKnow({ place, compact }: { place: Place; compact?: boolean }) {
   const facts = goodToKnow(place, needs);
   if (!facts.length) return null;
   const label = (f: (typeof facts)[number]) => (f.confidence === "unknown" ? "Not confirmed" : f.value);
-  const src = (f: (typeof facts)[number]) => (f.confidence === "verified" ? "Google Maps" : f.confidence === "demo" ? "demo data" : f.confidence === "estimated" ? "estimate" : "");
+  const src = (f: (typeof facts)[number]) =>
+    f.sourceShort
+      ? f.confidence === "reported"
+        ? `reported by ${f.sourceShort} — not confirmed`
+        : f.sourceShort
+      : f.confidence === "verified"
+        ? "Google Maps"
+        : f.confidence === "demo"
+          ? "demo data"
+          : f.confidence === "estimated"
+            ? "estimate"
+            : "";
   if (compact) {
     const f = facts[0];
     return (
