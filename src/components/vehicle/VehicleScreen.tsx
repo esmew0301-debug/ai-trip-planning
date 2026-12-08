@@ -7,7 +7,6 @@ import { useTripStore } from "@/store/trip-store";
 import { AiOrb } from "../assistant/AiOrb";
 import { AssistantPrompt } from "../assistant/AssistantPrompt";
 import { ConfirmationToast, ProposalToast } from "../assistant/DecisionToasts";
-import { PlacePicker } from "../itinerary/PlacePicker";
 import { TripPanel } from "../itinerary/TripPanel";
 import { TripRail } from "../itinerary/TripRail";
 import { NavHud } from "../navigation/NavHud";
@@ -31,7 +30,6 @@ export function VehicleScreen() {
   const mode = useTripStore((s) => s.mode);
   const panel = useTripStore(isPanelExpanded);
   const empty = useTripStore(isTripEmpty);
-  const picker = useTripStore((s) => s.picker);
   const navigating = mode === "SIMULATED_NAVIGATION";
   const requestFit = useTripStore((s) => s.requestFit);
 
@@ -71,7 +69,6 @@ export function VehicleScreen() {
         {hydrated && (
           <>
             {navigating ? <NavRail /> : empty ? null : panel ? <TripPanel /> : <TripRail />}
-            {picker && <PlacePicker />}
             <PlaceDetailCard />
             <ParkingPanel />
             <AiOrb />

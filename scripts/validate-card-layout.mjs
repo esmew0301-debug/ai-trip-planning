@@ -141,7 +141,7 @@ async function runAll(tag) {
     console.log(`      card ${m.cardWidth}px · ${m.when} | ${m.facts ?? "—"} (${m.factLines} line) | ${m.hours ?? "no hours line"} | ${m.buttons.join(", ")} · ${m.buttonRows} row(s) · font ${m.fontPx}`);
     if (c.id === "cl_0" && tag === "full") {
       check("Cucina Urbana: 'Dinner · time · 75 min' / '$44–55/person · 4.6 ★' / 'Open until 10 PM'", /^Dinner · \d{1,2}:\d\d [AP]M · 75 min$/.test(cucinaWhen) && /^\$44–55\/person\s+4\.6\s?★$/.test(m.facts.trim()) && m.hours === "Open until 10 PM", `${cucinaWhen} | ${m.facts} | ${m.hours}`);
-      check("Cucina Urbana: three buttons on one row, compact (each < 1/3 of the card + gap)", m.buttonRows === 1 && m.buttons.length === 3, m.buttons.join(", "));
+      check("Cucina Urbana: Details and Parking on one row (no manual Replace — Greg changes stops)", m.buttonRows === 1 && m.buttons.length === 2, m.buttons.join(", "));
     }
     if (c.id === "cl_3") check(`${tag} · missing hours: no hours line, no placeholder`, m.hours === null || m.hours === "Hours unavailable", String(m.hours));
     if (c.id === "cl_2") check(`${tag} · long hours label fully visible (wraps, not cut)`, m.hours && m.hours.endsWith("11:30 PM") && !m.clipped.length, m.hours);
@@ -163,7 +163,7 @@ const narrowRows = await page.evaluate(() => {
   const btns = [...document.querySelectorAll(".stop-card.is-selected .stop-card__actions .chip-btn")];
   return new Set(btns.map((b) => Math.round(b.getBoundingClientRect().top))).size;
 });
-check("narrow sidebar: actions take a tidy two-row layout (Details, then Replace | Parking)", narrowRows === 2, `${narrowRows} rows`);
+check("narrow sidebar: Details | Parking share one tidy row", narrowRows === 1, `${narrowRows} rows`);
 await page.screenshot({ path: join(OUT, "narrow-screen.png") });
 
 // Very narrow: forces the two-row button layout.
@@ -171,7 +171,7 @@ await page.addStyleTag({ content: ".trip-panel { width: 33rem !important; }" });
 await page.evaluate(() => window.__tripStore.getState().selectStop("cl_0"));
 await page.waitForTimeout(700);
 let m = await measure();
-check("very narrow · Cucina Urbana: one full-width button per row, nothing squeezed, still clean", clean(m) && m.buttonRows === 3, `${m.cardWidth}px · ${m.buttons.join(", ")} · ${m.buttonRows} rows · ${JSON.stringify({ out: m.outside, clip: m.clipped })}`);
+check("very narrow · Cucina Urbana: one full-width button per row, nothing squeezed, still clean", clean(m) && m.buttonRows === 2, `${m.cardWidth}px · ${m.buttons.join(", ")} · ${m.buttonRows} rows · ${JSON.stringify({ out: m.outside, clip: m.clipped })}`);
 await page.locator(".stop-card.is-selected").screenshot({ path: join(OUT, "very-narrow-cucina.png") });
 
 // Collapsed sidebar (rail) and back: no overflow, card restores.

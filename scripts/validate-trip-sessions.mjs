@@ -43,7 +43,7 @@ const S = () =>
       sessions: s.sessions.map((x) => ({ id: x.id, title: x.title, stops: x.trip.stops.map((y) => y.placeId) })),
       undo: s.history.length,
       mode: s.mode,
-      message: s.assistant.message ?? null,
+      message: s.assistant.greg?.say ?? s.assistant.message ?? null,
     };
   });
 const idle = () => page.waitForFunction(() => window.__tripStore.getState().assistant.phase !== "processing", null, { timeout: 20000 });
@@ -67,7 +67,7 @@ async function ask(text) {
     await wait(350);
   }
   await page.locator(".assistant input, .assistant textarea").first().fill(text);
-  await page.locator(".assistant").getByRole("button", { name: /Plan Trip|Update Trip/ }).click();
+  await page.locator(".assistant").getByRole("button", { name: "Send" }).click();
   await idle();
   await wait(500);
 }
@@ -78,7 +78,7 @@ async function menu(item) {
 }
 const markers = () => page.locator(".mk-pin").count();
 const memoryText = async () => {
-  await menu("What the AI remembers");
+  await menu("What Greg remembers");
   const t = await page.locator(".tp-sheet").innerText();
   await page.locator(".tp-sheet").getByRole("button", { name: "Close" }).click();
   return t;
@@ -103,7 +103,7 @@ check("A: Trip A planned (airport pickup, coffee, beach, seafood; low budget rem
 const memA = await memoryText();
 await shot("A1-trip-a.png");
 
-await menu("New trip");
+await page.evaluate(() => window.__tripStore.getState().newTrip()); // new trips start by talking to Greg
 await page.waitForSelector(".trip-panel", { state: "detached" });
 await wait(900);
 const B0 = await S();
@@ -131,7 +131,7 @@ const B = await S();
 const memB = await memoryText();
 const recB = (B.prefs?.recognized ?? []).join(" · ");
 check("A: Trip B has only what was asked (no airport pickup, no seafood, no low budget)", !B.stops.includes("san-airport") && B.stops.includes("balboa-park") && !(B.ctx?.requiredStops ?? []).length && !B.ctx?.budget?.signal && !/budget|seafood|pickup|airport/i.test(recB) && B.prefs?.raw === "Plan a trip to Balboa Park and a museum" && !B.stops.some((p) => /seafood|fish|oscar|mitch/.test(p)), `${B.stops.join(", ")} · recognised: ${recB} · raw: ${B.prefs?.raw}`);
-check("A: 'What the AI remembers' — pickup in Trip A, not in Trip B", /pickup|airport/i.test(memA) && !/pickup|airport/i.test(memB), `A: ${memA.split("\n").slice(3).join(" | ").slice(0, 160)} ‖ B: ${memB.split("\n").slice(3).join(" | ").slice(0, 160) || "(nothing)"}`);
+check("A: 'What Greg remembers' — pickup in Trip A, not in Trip B", /pickup|airport/i.test(memA) && !/pickup|airport/i.test(memB), `A: ${memA.split("\n").slice(3).join(" | ").slice(0, 160)} ‖ B: ${memB.split("\n").slice(3).join(" | ").slice(0, 160) || "(nothing)"}`);
 await shot("A5-trip-b.png");
 
 await menu("Trip history");
@@ -158,16 +158,16 @@ if (await apply.waitFor({ state: "visible", timeout: 6000 }).then(() => true).ca
 }
 const RA2 = await S();
 check("B: the AI keeps editing Trip A (same session, change applied, Trip B untouched)", RA2.sessionId === A.sessionId && RA2.stops.length === A.stops.length - 1 && RA2.sessions.find((x) => x.id === B.sessionId)?.stops.join() === B.stops.join(), RA2.stops.join(", "));
-await page.getByRole("button", { name: "Close assistant" }).click().catch(() => {});
+await page.getByRole("button", { name: "Close Greg" }).click().catch(() => {});
 
 /* ——— D (Trip A has the pending question) ——— */
-await menu("New trip");
+await page.evaluate(() => window.__tripStore.getState().newTrip()); // new trips start by talking to Greg
 await page.waitForSelector(".trip-panel", { state: "detached" });
 await ask("2:30 PM");
 const D = await S();
 const aNow = D.sessions.find((x) => x.id === A.sessionId);
 check("D: in a new trip, '2:30 PM' is not taken as Trip A's pickup time", !D.stops.length && D.ctx === null && aNow && JSON.stringify(aNow.stops) === JSON.stringify(RA2.stops), D.message);
-await page.getByRole("button", { name: "Close assistant" }).click().catch(() => {});
+await page.getByRole("button", { name: "Close Greg" }).click().catch(() => {});
 
 /* ——— C ——— */
 await ask("Plan a Los Angeles trip");
@@ -201,12 +201,17 @@ check("E: each restored trip still has its own stops", E.sessions.find((x) => x.
 await page.locator(".ai-orb").click();
 await wait(500);
 await shot("E-after-reload.png");
-await page.getByRole("button", { name: "Close assistant" }).click();
+await page.getByRole("button", { name: "Close Greg" }).click();
 
 /* ——— F ——— */
+// Hold Greg's reply on the network so it really arrives after New Trip (no artificial delay in the app).
+await page.route("**/api/greg", async (route) => {
+  await new Promise((r) => setTimeout(r, 1200));
+  await route.continue().catch(() => {});
+});
 await page.locator(".ai-orb").click();
 await page.locator(".assistant input, .assistant textarea").first().fill(TRIP_A);
-await page.locator(".assistant").getByRole("button", { name: "Plan Trip" }).click();
+await page.locator(".assistant").getByRole("button", { name: "Send" }).click();
 await wait(60);
 const fresh = await page.evaluate(() => {
   window.__tripStore.getState().newTrip();
@@ -214,6 +219,7 @@ const fresh = await page.evaluate(() => {
 });
 await wait(2500);
 const F = await S();
+await page.unroute("**/api/greg");
 check("F: Trip A's late reply did not land in Trip B", F.sessionId === fresh && !F.stops.length && F.ctx === null && (await page.locator(".trip-panel").count()) === 0 && F.sessions.length === E.sessions.length);
 
 /* ——— map still works ——— */

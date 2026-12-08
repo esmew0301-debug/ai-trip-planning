@@ -7,7 +7,6 @@ import { waitScenarios } from "@/services/planning/intelligence/feasibility";
 import type { Place } from "@/types/place";
 import type { TripStop } from "@/types/trip";
 import { formatClock } from "@/lib/time";
-import { bestInsertPosition } from "@/services/planning/demo-planner";
 import { scheduleFor, useTripStore } from "@/store/trip-store";
 import { IconClose, IconDoubleChevron, IconParking } from "../icons";
 import { PhotoGallery, PhotoTile, usePhotos } from "../places/PlacePhoto";
@@ -43,7 +42,7 @@ export function PlaceDetailCard() {
   useTripStore((s) => s.placesRev); // re-render when Google details arrive
   const detailError = useTripStore((s) => (s.detail ? s.placeErrors[s.detail.placeId] : undefined));
   const parking = useTripStore((s) => (s.detail ? s.parkingSpots[s.detail.placeId] : undefined));
-  const { closeDetail, setDetailExpanded, toggleParking, openPicker, applyDraftOp, startEditing } = useTripStore.getState();
+  const { closeDetail, setDetailExpanded, toggleParking } = useTripStore.getState();
   const [ordering, setOrdering] = useState(false);
   const photoCount = usePhotos(detail ? findPlace(detail.placeId) : undefined).length;
   if (!detail || mode === "SIMULATED_NAVIGATION") return null;
@@ -159,34 +158,6 @@ export function PlaceDetailCard() {
             </p>
           )}
           <div className="pd-actions">
-            {stop ? (
-              <>
-                <button className="pd-action" onClick={() => openPicker({ kind: "replace", stopId: stop.id })} disabled={!!stop.constraint?.locked} title={stop.constraint?.locked ? "Required stop — change it from Edit Trip" : undefined}>
-                  Replace
-                </button>
-                <button
-                  className="pd-action pd-action--danger"
-                  onClick={() => {
-                    startEditing();
-                    applyDraftOp({ type: "REMOVE_STOP", stopId: stop.id });
-                    closeDetail();
-                  }}
-                >
-                  Remove
-                </button>
-              </>
-            ) : (
-              <button
-                className="pd-action pd-action--primary"
-                onClick={() => {
-                  startEditing();
-                  applyDraftOp({ type: "ADD_STOP", placeId: place.id, position: bestInsertPosition(T, place.id) });
-                  closeDetail();
-                }}
-              >
-                Add to trip
-              </button>
-            )}
             <button className={`pd-action ${parkingOn ? "is-on" : ""}`} onClick={() => toggleParking(place.id)} aria-pressed={parkingOn}>
               <IconParking /> {parkingOn ? "Hide parking" : "Nearby parking"}
             </button>

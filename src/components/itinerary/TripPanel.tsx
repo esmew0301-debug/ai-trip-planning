@@ -1,19 +1,4 @@
 "use client";
-import {
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { restrictToVerticalAxis } from "@/lib/dnd-modifiers";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getPlace } from "@/data/san-diego-places";
 import {
@@ -25,7 +10,7 @@ import { formatClock, formatDurationLong, formatTripDate } from "@/lib/time";
 import { routeFor, useTripStore } from "@/store/trip-store";
 import type { Trip } from "@/types/trip";
 import { GlassButton } from "../glass/GlassButton";
-import { IconChevronDown, IconChevronLeft, IconChevronUp, IconHome, IconMenu, IconPlus, IconUndo } from "../icons";
+import { IconChevronDown, IconChevronLeft, IconChevronUp, IconHome, IconMenu, IconUndo } from "../icons";
 import { Avatar } from "./Avatar";
 import { GroupPanel, MemoryPanel, PlanStatus } from "./PlanInsights";
 import { ScenicSummary } from "./ScenicSummary";
@@ -76,8 +61,6 @@ export function TripPanel() {
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = savedScroll;
   }, []);
-  const [reply, setReply] = useState("");
-  const answering = assistantPhase === "processing";
   const tripContext = useTripStore((s) => s.tripContext);
   const group = useTripStore((s) => s.group);
 
@@ -103,22 +86,6 @@ export function TripPanel() {
   );
   const nChanges = draft ? changeCount(trip, draft.trip) : 0;
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
-  );
-  const onDragEnd = (e: DragEndEvent) => {
-    if (!e.over || e.active.id === e.over.id) return;
-    const to = T.stops.findIndex((s) => s.id === e.over!.id);
-    a.applyDraftOp({
-      type: "MOVE_STOP",
-      stopId: String(e.active.id),
-      newPosition: to,
-    });
-    a.selectStop(String(e.active.id));
-  };
 
   const routeEntry = T.stops.length ? routes[routeSignature(T)] : undefined;
   const roundTrip = !!T.originId;
@@ -179,32 +146,8 @@ export function TripPanel() {
               >
                 Show map overview
               </button>
-              <button
-                role="menuitem"
-                onClick={() => a.startEditing()}
-                disabled={editing || proposal}
-              >
-                Edit trip
-              </button>
-              <button role="menuitem" onClick={() => a.openAssistant("revise")}>
-                Ask AI to change the trip
-              </button>
-              <button
-                role="menuitem"
-                onClick={() => a.newTrip()}
-                title="Saves this trip to History and starts a fresh one"
-              >
-                New trip
-              </button>
               <button role="menuitem" onClick={() => setSheet("history")}>
                 Trip history
-              </button>
-              <button
-                role="menuitem"
-                onClick={() => a.undo()}
-                disabled={!history.length || !!draft}
-              >
-                Undo last change
               </button>
               <button role="menuitem" onClick={() => a.requestFit()}>
                 Fit trip on map
@@ -217,7 +160,7 @@ export function TripPanel() {
                 Group planning
               </button>
               <button role="menuitem" onClick={() => setSheet("memory")}>
-                What the AI remembers
+                What Greg remembers
               </button>
               {planningSteps.length > 0 && (
                 <button role="menuitem" onClick={() => setShowSteps((v) => !v)}>
@@ -279,30 +222,14 @@ export function TripPanel() {
         </ul>
       )}
 
+      {/* An open question about the plan (e.g. the pickup time): answered by talking to Greg, not in a form. */}
       {nextQuestion && !editing && !proposal && (
-        <form
-          className="tp-question"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!reply.trim() || answering) return;
-            void a.answerQuestion(reply).then(() => setReply(""));
-          }}
-        >
-          <label htmlFor="tp-reply">{nextQuestion}</label>
-          <div className="tp-question__row">
-            <input
-              id="tp-reply"
-              value={reply}
-              onChange={(e) => setReply(e.target.value)}
-              placeholder={/time|when/i.test(nextQuestion) ? "e.g. 2 PM" : "Type your answer"}
-              autoComplete="off"
-              disabled={answering}
-            />
-            <GlassButton size="sm" type="submit" disabled={!reply.trim() || answering}>
-              {answering ? "…" : "Send"}
-            </GlassButton>
-          </div>
-        </form>
+        <div className="tp-question">
+          <p className="tp-question__text">{nextQuestion}</p>
+          <GlassButton size="sm" onClick={() => a.askGreg(nextQuestion)}>
+            Answer Greg
+          </GlassButton>
+        </div>
       )}
       <div className="tp-scroll" ref={scrollRef} onScroll={(e) => (savedScroll = e.currentTarget.scrollTop)}>
         {/* A scenic drive's highlights ARE its itinerary (its stops are road waypoints): main content, not a header. */}
@@ -320,37 +247,23 @@ export function TripPanel() {
                 </div>
               </li>
             )}
-            {editing && <AddHere position={0} />}
-            <DndContext
-              sensors={sensors}
-              collisionDetection={closestCenter}
-              onDragEnd={onDragEnd}
-              modifiers={[restrictToVerticalAxis]}
-            >
-              <SortableContext
-                items={T.stops.map((s) => s.id)}
-                strategy={verticalListSortingStrategy}
-              >
-                {T.stops.map((stop, i) =>
-                  isWaypoint(stop.placeId) ? null : (
-                    <StopGroup key={stop.id} editing={editing} position={i + 1}>
-                      <StopRow
-                        stop={stop}
-                        place={getPlace(stop.placeId)}
-                        index={i}
-                        count={T.stops.length}
-                        editing={editing}
-                        selected={stop.id === selectedStopId}
-                        changed={changed.has(stop.id)}
-                        schedule={schedule?.entries[i]}
-                        issue={stopIssue(check.feasibility, stop.id)}
-                        cost={check.cost.stops[i]}
-                      />
-                    </StopGroup>
-                  ),
-                )}
-              </SortableContext>
-            </DndContext>
+            {T.stops.map((stop, i) =>
+              isWaypoint(stop.placeId) ? null : (
+                <StopRow
+                  key={stop.id}
+                  stop={stop}
+                  place={getPlace(stop.placeId)}
+                  index={i}
+                  count={T.stops.length}
+                  editing={false}
+                  selected={stop.id === selectedStopId}
+                  changed={changed.has(stop.id)}
+                  schedule={schedule?.entries[i]}
+                  issue={stopIssue(check.feasibility, stop.id)}
+                  cost={check.cost.stops[i]}
+                />
+              ),
+            )}
             {roundTrip && (
               <li className="tp-row tp-row--home">
                 <span className="tl-icon tp-row__icon" aria-hidden>
@@ -366,7 +279,7 @@ export function TripPanel() {
         )}
         {T.stops.length === 0 && (
           <p className="tp-empty">
-            No stops yet. Add one, or ask the assistant to plan a trip.
+            No stops yet. Tell Greg where you&apos;d like to go.
           </p>
         )}
       </div>
@@ -406,9 +319,6 @@ export function TripPanel() {
             >
               <IconUndo />
             </button>
-            <button className="text-btn" onClick={() => a.startEditing()}>
-              Edit Trip
-            </button>
             <GlassButton
               size="sm"
               className="tp-go"
@@ -426,40 +336,5 @@ export function TripPanel() {
         <GroupPanel onClose={() => a.closeGroup()} />
       )}
     </aside>
-  );
-}
-
-function StopGroup({
-  children,
-  editing,
-  position,
-}: {
-  children: React.ReactNode;
-  editing: boolean;
-  position: number;
-}) {
-  return (
-    <>
-      {children}
-      {editing && <AddHere position={position} />}
-    </>
-  );
-}
-
-function AddHere({ position }: { position: number }) {
-  const openPicker = useTripStore((s) => s.openPicker);
-  const picker = useTripStore((s) => s.picker);
-  const active = picker?.kind === "add" && picker.position === position;
-  return (
-    <li className={`tp-add ${active ? "is-active" : ""}`}>
-      <span className="tp-add__dot" aria-hidden />
-      <button
-        className="tp-add__btn"
-        onClick={() => openPicker({ kind: "add", position })}
-        aria-label={`Add a stop at position ${position + 1}`}
-      >
-        <IconPlus /> Add stop here
-      </button>
-    </li>
   );
 }

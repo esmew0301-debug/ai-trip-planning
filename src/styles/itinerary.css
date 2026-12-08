@@ -1554,7 +1554,7 @@
   width: 1.5rem;
   height: 1.5rem;
 }
-/* Not enough width for one row (narrow sidebar): Details across the top, Replace | Parking below. */
+/* Narrow sidebar: Details | Parking share the row equally. */
 @container (max-width: 30rem) {
   .stop-card__actions {
     display: grid;
@@ -1562,9 +1562,6 @@
   }
   .stop-card__actions .chip-btn {
     padding: 0 0.8rem;
-  }
-  .stop-card__actions .chip-btn:first-child {
-    grid-column: 1 / -1;
   }
 }
 /* Very narrow: one button per row, full width. */
@@ -1822,4 +1819,12 @@
 .nav-rail__end {
   width: 100%;
   justify-content: center;
+}
+.tp-question__text {
+  margin: 0;
+  color: var(--hmi-text-primary);
+  font-size: var(--hmi-secondary);
+}
+.tp-question .glass-btn {
+  align-self: flex-start;
 }

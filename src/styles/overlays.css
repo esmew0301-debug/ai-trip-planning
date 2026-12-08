@@ -105,9 +105,6 @@
 .ai-orb[data-state="error"] .ai-orb__eye {
   height: 0.8rem;
 }
-.ai-orb[data-state="driving"] {
-  cursor: default;
-}
 .ai-orb[data-state="driving"] .ai-orb__body {
   background: #2c4a98;
 }
@@ -1454,4 +1451,98 @@
 .pk-row__meta {
   flex-shrink: 0;
   white-space: nowrap;
+}
+
+/* ————————————————————————————— Greg ————————————————————————————— */
+.greg__heading {
+  flex: 1;
+  min-width: 0;
+}
+.greg__kicker {
+  margin: 0 0 0.2rem;
+  font-size: 1.3rem;
+  font-weight: var(--hmi-weight-medium);
+  color: var(--hmi-accent-text);
+}
+.assistant__title.is-failed {
+  color: var(--text-primary);
+}
+/* listening waveform: five thin bars; calm while listening, quicker while working */
+.greg__wave {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 3.2rem;
+  padding: 0 0.4rem;
+}
+.greg__wave i {
+  display: block;
+  width: 0.35rem;
+  height: 1rem;
+  border-radius: 0.2rem;
+  background: var(--hmi-accent-text);
+  animation: greg-wave 1.2s ease-in-out infinite;
+}
+.greg__wave i:nth-child(2) { animation-delay: 0.15s; }
+.greg__wave i:nth-child(3) { animation-delay: 0.3s; }
+.greg__wave i:nth-child(4) { animation-delay: 0.45s; }
+.greg__wave i:nth-child(5) { animation-delay: 0.6s; }
+.greg__wave.is-working i {
+  animation-duration: 0.7s;
+}
+@keyframes greg-wave {
+  0%, 100% { height: 0.8rem; opacity: 0.6; }
+  50% { height: 2.6rem; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .greg__wave i {
+    animation: none;
+    height: 1.6rem;
+  }
+}
+.greg__heard {
+  margin: -0.6rem 0 0;
+  font-size: var(--hmi-secondary);
+  color: var(--text-secondary);
+}
+.greg__details {
+  margin: -0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--hmi-secondary);
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+.greg__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+.greg__option {
+  min-height: var(--hmi-control-height);
+  padding: 0 1.8rem;
+  border-radius: 999px;
+  border: 0.1rem solid var(--hmi-border-strong);
+  background: var(--hmi-surface-elevated);
+  color: var(--text-primary);
+  font-size: var(--hmi-button);
+  font-weight: var(--hmi-weight-medium);
+  cursor: pointer;
+}
+.greg__option:hover {
+  background: var(--hmi-surface-selected);
+}
+/* While driving: compact, top right under the orb, clear of the turn card and the ETA. */
+.screen.is-navigating .greg--driving {
+  left: auto;
+  right: 4rem;
+  top: auto;
+  bottom: 23rem; /* above the ETA card; below the arrival / closure dialogs */
+  width: 52rem;
+  padding: 1.6rem 1.8rem 1.4rem;
+  gap: 1.2rem;
+}
+.greg--driving .assistant__title {
+  font-size: 2rem;
 }

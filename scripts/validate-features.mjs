@@ -50,7 +50,7 @@ async function ask(text, { orb = true } = {}) {
   if (empty) {
     await page.locator(".ai-orb").click();
     await page.locator(".assistant input").fill(text);
-    await page.locator(".assistant").getByRole("button", { name: "Plan Trip" }).click();
+    await page.locator(".assistant").getByRole("button", { name: "Send" }).click();
   } else if (orb) {
     await page.locator(".ai-orb").click();
     await page.locator(".assistant input").fill(text);
@@ -74,7 +74,7 @@ await shot("ux-after/A-empty.png");
 await page.locator(".ai-orb").click();
 await page.waitForSelector(".assistant");
 check("UX: empty state has one question, one field, one action", (await page.locator(".trip-panel, .trip-rail").count()) === 0 && (await page.locator(".assistant__title").innerText()) === "Where would you like to go?" && (await page.locator(".assistant input").getAttribute("placeholder")) === "Tell me your plan...");
-await page.getByRole("button", { name: "Close assistant" }).click();
+await page.getByRole("button", { name: "Close Greg" }).click();
 check("UX: Google notice collapsed by default", (await page.locator(".gcfg").count()) === 0 && (await page.locator(".gcfg-chip").count()) === 1);
 
 await store(() => window.__tripStore.getState().loadDesignExample());
@@ -84,7 +84,7 @@ await shot("ux-after/C-trip.png");
 await page.locator(".ai-orb").click();
 await wait(500);
 await shot("ux-after/I-orb-panel.png");
-check("UX: orb panel has no tabs, examples or hints", (await page.locator(".assistant [role=tab], .assistant .example-chip, .assistant__hint").count()) === 0 && (await page.locator(".assistant__title").innerText()) === "Where would you like to go?");
+check("UX: Greg's panel has no tabs, examples or hints", (await page.locator(".assistant [role=tab], .assistant .example-chip, .assistant__hint").count()) === 0 && (await page.locator(".assistant__title").innerText()) === "What would you like to change?");
 await page.locator(".assistant input").fill("Move Sunset Cliffs to the last stop");
 await page.locator(".assistant input").press("Enter");
 await page.waitForFunction(() => window.__tripStore.getState().assistant.phase !== "processing");
@@ -97,10 +97,14 @@ await page.locator(".toast").getByRole("button", { name: /undo/i }).click();
 await wait(400);
 check("UX: Undo restores the previous order", (await names()).join() !== order.join(), (await names()).join(" > "));
 
+const beforeRemoval = await names();
 await ask("Remove Seaport Village");
-check("UX: removal asks first (Apply Change)", (await page.locator(".decision").getByRole("button", { name: "Apply Change" }).count()) === 1);
-await shot("ux-after/M-confirm-removal.png");
-await page.locator(".decision").getByRole("button", { name: "Cancel" }).click().catch(() => store(() => window.__tripStore.getState().closeAssistant()));
+await wait(600);
+check("UX: removal by Greg applies in one step with Undo (no redundant confirmation)", !(await names()).includes("seaport-village") && (await page.locator(".decision").count()) === 0 && (await page.locator(".toast").getByRole("button", { name: /undo/i }).count()) > 0, await toastText());
+await shot("ux-after/M-removal-undo.png");
+await page.locator(".toast").getByRole("button", { name: /undo/i }).click();
+await wait(500);
+check("UX: Undo brings the removed stop back", (await names()).join() === beforeRemoval.join(), (await names()).join(" > "));
 await store(() => window.__tripStore.getState().closeAssistant());
 await wait(300);
 
@@ -278,7 +282,7 @@ await shot("travelers/A-restaurant-toddler-dog.png");
 await store(() => window.__tripStore.getState().closeDetail());
 // E: pet question
 await ask("Is this restaurant pet-friendly?");
-const e = await page.locator(".assistant__note").innerText().catch(() => "");
+const e = await page.locator(".greg .assistant__title").innerText().catch(() => "");
 check("Travelers E: answered from sourced data, nothing changed", /^(Yes|No|Not confirmed)/.test(e) && (await T()).stops.length === 1, e);
 await shot("travelers/E-pet-question.png");
 await store(() => window.__tripStore.getState().closeAssistant());

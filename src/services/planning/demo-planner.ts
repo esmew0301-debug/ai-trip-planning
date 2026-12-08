@@ -1187,7 +1187,7 @@ export function estimatedLegMinutes(trip: Trip): number[] {
 
 // ————————————————————————————————————————————— revisions
 
-type StopRef = { stop: TripStop; place: Place; index: number };
+export type StopRef = { stop: TripStop; place: Place; index: number };
 
 function stopsOf(trip: Trip): StopRef[] {
   return trip.stops.map((stop, index) => ({ stop, place: getPlace(stop.placeId), index }));
@@ -1220,13 +1220,13 @@ export function resolveStopRef(phrase: string, trip: Trip): StopRef | undefined 
 }
 
 /** Which interest a phrase asks for ("another Italian restaurant", "a beach"). */
-function interestOf(phrase: string): Interest | undefined {
+export function interestOf(phrase: string): Interest | undefined {
   const t = normalize(phrase);
   const order: Interest[] = ["italian", "coffee", "sunset", "beach", "shopping", "museum", "park", "scenic", "food"];
   return order.find((i) => INTEREST_WORDS[i].some((w) => hasWord(t, w)));
 }
 
-function interestForPlace(p: Place): Interest {
+export function interestForPlace(p: Place): Interest {
   switch (p.category) {
     case "italian":
       return "italian";
@@ -1273,7 +1273,7 @@ export function suggestAlternatives(
   // Same role as the stop being replaced: a seafood dinner gets seafood places, a lunch gets places open at lunch.
   const role = ref.stop.role?.toLowerCase() ?? "";
   const cuisine = ["seafood", "italian", "mexican"].find((c) => role.includes(c));
-  const meal = (["lunch", "dinner", "breakfast"] as const).find((m) => role.includes(m));
+  const meal = (["brunch", "lunch", "dinner", "breakfast"] as const).find((m) => role.includes(m));
   // Route impact: the extra road driving a place adds between the stop's neighbours (measured drive table).
   const i = trip.stops.findIndex((s) => s.id === stopId);
   const before = getPlace(i > 0 ? trip.stops[i - 1].placeId : (trip.originId ?? DEMO_ORIGIN.id));
@@ -1283,6 +1283,8 @@ export function suggestAlternatives(
   const w = rankingWeights({ lessDriving: true });
   return pool
     .filter((p) => !meal || meal === "breakfast" || (servesMeal(p, meal) && (!p.hours || isOpenAt(p, MEAL_TIME[meal]!))))
+    // Who is coming applies to replacements too: a known conflict (dogs not allowed, steep paths) rules a place out.
+    .filter((p) => !ctx?.needs || suitability(p, ctx.needs).conflicts.length === 0)
     .map((p) => {
       const dm = detour(p);
       const pen = ctx ? costPenalty(p, pol) : 0;

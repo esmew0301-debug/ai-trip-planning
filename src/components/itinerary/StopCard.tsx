@@ -1,6 +1,4 @@
 "use client";
-import { useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useRef } from "react";
 import type { ScheduleEntry } from "@/features/trip-editing/operations";
 import { perPersonLabel, shortIssue } from "@/features/trip-editing/plan-check";
@@ -11,7 +9,7 @@ import { useTripStore } from "@/store/trip-store";
 import type { Place } from "@/types/place";
 import type { TripStop } from "@/types/trip";
 import { PhotoTile, usePhotos } from "../places/PlacePhoto";
-import { CategoryIcon, IconArrowDown, IconArrowUp, IconGrip, IconLock, IconParking, IconSwap, IconTrash } from "../icons";
+import { CategoryIcon, IconLock, IconParking } from "../icons";
 
 const CATEGORY: Record<string, string> = {
   coffee: "Coffee",
@@ -55,29 +53,21 @@ type Props = {
 };
 
 export function StopRow(props: Props) {
-  const { stop, place, index, count, editing, selected, changed, schedule, issue, cost } = props;
-  const setStopLock = useTripStore((s) => s.setStopLock);
+  // Itinerary changes are Greg's job: a row shows the stop, Details and Parking — no edit controls.
+  const { stop, place, index, selected, changed, schedule, issue, cost } = props;
   const price = perPersonLabel(cost);
   const req = stop.constraint;
-  const sortable = useSortable({ id: stop.id, disabled: !editing });
   const rowRef = useRef<HTMLLIElement | null>(null);
   const selectStop = useTripStore((s) => s.selectStop);
   const openPlaceDetail = useTripStore((s) => s.openPlaceDetail);
   const toggleParking = useTripStore((s) => s.toggleParking);
   const parkingPlaceId = useTripStore((s) => s.parkingPlaceId);
-  const applyDraftOp = useTripStore((s) => s.applyDraftOp);
-  const openPicker = useTripStore((s) => s.openPicker);
   const removeParking = useTripStore((s) => s.removeParking);
 
   useEffect(() => {
     if (selected) rowRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [selected]);
 
-  const style: React.CSSProperties = {
-    transform: CSS.Translate.toString(sortable.transform),
-    transition: sortable.transition,
-    zIndex: sortable.isDragging ? 20 : undefined,
-  };
   const highlight = selected || changed;
   const live = place.source === "google";
   const hasPhoto = usePhotos(place).length > 0;
@@ -100,12 +90,8 @@ export function StopRow(props: Props) {
 
   return (
     <li
-      ref={(n) => {
-        sortable.setNodeRef(n);
-        rowRef.current = n;
-      }}
-      style={style}
-      className={`tp-row ${highlight ? "is-highlight" : ""} ${sortable.isDragging ? "is-dragging" : ""}`}
+      ref={rowRef}
+      className={`tp-row ${highlight ? "is-highlight" : ""}`}
       data-stop-id={stop.id}
     >
       <span className={`tl-icon tp-row__icon ${highlight ? "is-selected" : ""}`} aria-hidden>
@@ -158,11 +144,6 @@ export function StopRow(props: Props) {
               <PhotoTile place={place} compact attribution={false} />
             </button>
           )}
-          {editing && (
-            <button className="icon-btn stop-card__grip" aria-label={`Drag to reorder ${place.name}`} {...sortable.attributes} {...sortable.listeners}>
-              <IconGrip />
-            </button>
-          )}
         </div>
         {issue && issue.severity !== "info" && issue.code !== "required_missing_time" ? (
           <p className={`stop-card__warn ${issue.severity === "blocker" ? "is-blocker" : ""}`}>
@@ -205,45 +186,10 @@ export function StopRow(props: Props) {
               <button className="chip-btn chip-btn--primary" onClick={() => openPlaceDetail(place.id, stop.id)}>
                 Details
               </button>
-              {!editing && !req?.locked && (
-                <button className="chip-btn chip-btn--secondary" onClick={() => openPicker({ kind: "replace", stopId: stop.id })}>
-                  <IconSwap /> Replace
-                </button>
-              )}
               <button className={`chip-btn chip-btn--secondary ${parkingPlaceId === place.id ? "is-on" : ""}`} onClick={() => toggleParking(place.id, stop.id)} aria-pressed={parkingPlaceId === place.id}>
                 <IconParking /> Parking
               </button>
             </div>
-            {editing && (
-              <div className="stop-card__edit" role="group" aria-label={`Edit ${place.name}`}>
-                <button className="mini-btn" onClick={() => applyDraftOp({ type: "MOVE_STOP", stopId: stop.id, newPosition: index - 1 })} disabled={index === 0} aria-label="Move up">
-                  <IconArrowUp />
-                </button>
-                <button className="mini-btn" onClick={() => applyDraftOp({ type: "MOVE_STOP", stopId: stop.id, newPosition: index + 1 })} disabled={index === count - 1} aria-label="Move down">
-                  <IconArrowDown />
-                </button>
-                <span className="stop-card__dur" aria-label="Visit length">
-                  <button className="mini-btn" aria-label="Shorter visit" onClick={() => applyDraftOp({ type: "ADJUST_DURATION", stopId: stop.id, minutes: stop.plannedDurationMinutes - 15 })}>
-                    −
-                  </button>
-                  <span>{stop.plannedDurationMinutes} min</span>
-                  <button className="mini-btn" aria-label="Longer visit" onClick={() => applyDraftOp({ type: "ADJUST_DURATION", stopId: stop.id, minutes: stop.plannedDurationMinutes + 15 })}>
-                    +
-                  </button>
-                </span>
-                {req && (
-                  <button className="mini-btn mini-btn--text" onClick={() => setStopLock(stop.id, !req.locked)} aria-pressed={req.locked}>
-                    <IconLock /> {req.locked ? "Unlock" : "Lock"}
-                  </button>
-                )}
-                <button className="mini-btn mini-btn--text" onClick={() => openPicker({ kind: "replace", stopId: stop.id })} disabled={req?.locked}>
-                  <IconSwap /> Replace
-                </button>
-                <button className="mini-btn mini-btn--text mini-btn--danger" onClick={() => applyDraftOp({ type: "REMOVE_STOP", stopId: stop.id })} disabled={req?.locked}>
-                  <IconTrash /> Remove
-                </button>
-              </div>
-            )}
           </div>
         )}
       </div>

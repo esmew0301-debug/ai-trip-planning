@@ -129,7 +129,7 @@ await test("B", "Orb opens the input: plain field, blue border while typing (no 
 
 let tripA;
 await test("C", "Trip generation in Demo Mode; different inputs → different trips", async () => {
-  await page.locator(".assistant").getByRole("button", { name: "Plan Trip" }).click();
+  await page.locator(".assistant").getByRole("button", { name: "Send" }).click();
   await page.waitForFunction(() => window.__tripStore.getState().mode === "PLANNING", null, { timeout: 3000 }).catch(() => {});
   await shot("C-generating");
   await page.waitForFunction(() => window.__tripStore.getState().mode === "ITINERARY_REVIEW", null, { timeout: 10000 });
@@ -149,11 +149,12 @@ await test("C", "Trip generation in Demo Mode; different inputs → different tr
   await page.click(".ai-orb");
   await page.locator(".assistant input").fill("asdf qwerty");
   await page.keyboard.press("Enter");
-  await page.waitForSelector(".assistant__error");
-  const kept = await page.locator(".assistant input").inputValue();
-  assert(kept === "asdf qwerty", "input lost after failed request");
+  await page.waitForFunction(() => window.__tripStore.getState().assistant.phase === "input" && !!window.__tripStore.getState().assistant.greg?.say, null, { timeout: 10000 });
+  const g = await page.evaluate(() => window.__tripStore.getState().assistant.greg);
+  assert(g.failed && /couldn't|San Diego|plan around/i.test(g.say), `unsupported not explained: ${g.say}`);
+  assert(JSON.stringify((await state()).stops) === JSON.stringify(b), "a request Greg couldn't do changed the trip");
   await shot("C-unsupported");
-  await page.getByRole("button", { name: "Close assistant" }).click();
+  await page.getByRole("button", { name: "Close Greg" }).click();
   return `A: ${tripA.join(", ")} | B: ${b.join(", ")}`;
 });
 
@@ -170,9 +171,8 @@ await test("Q", "Reload lists the trip in History (never auto-restores); reopeni
   await waitRoute();
   const resumed = await state();
   assert(JSON.stringify(resumed.committed) === JSON.stringify(before), "resumed trip differs");
-  // New trip → empty (the trip is saved to History)
-  await page.locator(".trip-panel .tp-menu__btn").click();
-  await page.getByRole("menuitem", { name: "New trip" }).click();
+  // New trip → empty (the trip is saved to History). New trips are started by talking to Greg; this is the same store action.
+  await page.evaluate(() => window.__tripStore.getState().newTrip());
   await page.waitForSelector(".trip-panel", { state: "detached" });
   await page.waitForTimeout(600);
   await emptyChecksAllowingCache();
@@ -182,7 +182,7 @@ await test("Q", "Reload lists the trip in History (never auto-restores); reopeni
   await emptyChecksAllowingCache();
   await page.click(".ai-orb");
   assert((await page.locator(".assistant .trip-history__item").count()) === 0, "reset still lists the saved trip");
-  await page.getByRole("button", { name: "Close assistant" }).click();
+  await page.getByRole("button", { name: "Close Greg" }).click();
   return "reload → empty + Recent trips; reopening restores; New trip & Reset → empty";
 });
 
@@ -210,45 +210,41 @@ await test("D", "Destination selection: card ↔ map marker", async () => {
   return "card→pin and pin→card agree";
 });
 
-await test("E", "Add stop: list, map and route update", async () => {
-  await page.getByRole("button", { name: "Edit Trip" }).click();
-  await page.locator('.tp-add__btn[aria-label="Add a stop at position 3"]').click();
-  await page.waitForSelector(".picker");
-  await page.locator(".picker input").fill("coffee");
-  await page.locator(".place-opt").first().click();
-  await page.waitForSelector(".picker__preview .is-cost, .picker__preview .is-save", { timeout: 15000 });
-  await shot("E-detour-preview");
-  await page.getByRole("button", { name: "Add Stop" }).click();
+/** Say something to Greg (typed — simulated speech) and wait for the change and its route. */
+async function greg(text) {
+  if (!(await page.locator(".greg").count())) await page.click(".ai-orb");
+  await page.locator(".greg .assistant__row input").fill(text);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__tripStore.getState().assistant.phase !== "processing", null, { timeout: 20000 });
   await waitRoute();
+}
+
+await test("E", "Greg adds a stop: list, map and route update", async () => {
+  await greg("Add a coffee shop.");
   const s = await state();
   assert(s.stops.length === 5, `expected 5 stops, got ${s.stops.length}`);
   assert((await pinCount()) === 5, "map pins not updated");
   assert(s.routeStatus === "ready" && s.routeSig === s.sig, "route not recalculated for new order");
+  assert(!s.draft, "a Greg change should apply in one step (no draft to save)");
   await shot("E-added");
-  return `added ${s.stops[2]}`;
+  return `added ${s.stops.find((id) => !["la-jolla-cove", "bencotto", "sunset-cliffs", "seaport-village"].includes(id))}`;
 });
 
-await test("F", "Remove stop: list, map and route update", async () => {
+await test("F", "Greg removes a stop: list, map and route update", async () => {
   const before = await state();
-  await page.locator(`.stop-card[aria-label^="Stop 4"]`).click();
-  await page.getByRole("button", { name: "Remove" }).click();
-  await waitRoute();
+  const name = "the coffee shop";
+  await greg(`Remove ${name}`);
   const s = await state();
   assert(s.stops.length === before.stops.length - 1, "stop count unchanged");
   assert((await pinCount()) === s.stops.length, "pins out of sync");
   assert(s.routeSig === s.sig, "route out of sync");
-  return `removed ${before.stops[3]}`;
+  return `removed ${name}`;
 });
 
-await test("G", "Replace the restaurant; other stops unchanged", async () => {
+await test("G", "Greg replaces the restaurant; other stops unchanged", async () => {
   const before = await state();
   const idx = before.stops.indexOf("bencotto");
-  await page.locator(`.stop-card[aria-label^="Stop ${idx + 1}"]`).click();
-  await page.getByRole("button", { name: /^Replace$/ }).first().click();
-  await page.waitForSelector(".picker");
-  await page.locator(".place-opt").first().click();
-  await page.locator(".picker__foot").getByRole("button", { name: "Replace" }).click();
-  await waitRoute();
+  await greg("Replace Bencotto with another Italian restaurant.");
   const s = await state();
   assert(s.stops[idx] !== "bencotto", "not replaced");
   before.stopIds.forEach((id, i) => i !== idx && assert(s.stopIds[i] === id, `stop ${i} changed`));
@@ -256,50 +252,15 @@ await test("G", "Replace the restaurant; other stops unchanged", async () => {
   return `${before.stops[idx]} → ${s.stops[idx]}`;
 });
 
-await test("H", "Reorder by drag-and-drop; route follows", async () => {
+await test("H", "Greg reorders; route follows", async () => {
   const before = await state();
-  // Deselect so cards are compact and the drop target is on screen.
-  await page.evaluate(() => window.__tripStore.getState().selectStop(null));
-  await page.waitForTimeout(300);
-  const grip = page.locator(".stop-card__grip").first();
-  await page.locator(".tp-scroll").evaluate((e) => (e.scrollTop = 0));
-  const target = page.locator(".stop-card__grip").nth(1);
-  const a = await grip.boundingBox();
-  const b = await target.boundingBox();
-  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(a.x + a.width / 2, a.y + 20, { steps: 4 });
-  await page.mouse.move(a.x + a.width / 2, b.y + b.height * 0.7, { steps: 14 });
-  await page.waitForTimeout(150);
-  await shot("H-dragging");
-  await page.mouse.up();
-  await waitRoute();
+  const first = await page.locator(".stop-card:not(.stop-card--home) .stop-card__name").first().innerText();
+  await greg(`Move ${first} to the last stop.`);
   const s = await state();
-  assert(JSON.stringify(s.stopIds) !== JSON.stringify(before.stopIds), "order unchanged after drag");
+  assert(JSON.stringify(s.stopIds) !== JSON.stringify(before.stopIds), "order unchanged");
+  assert(s.stopIds[s.stopIds.length - 1] === before.stopIds[0], "not moved to the end");
   assert(s.routeSig === s.sig, "route not recalculated after reorder");
-  // accessible alternative: Move up
-  await page.evaluate((id) => window.__tripStore.getState().selectStop(id), s.stopIds[1]);
-  await page.waitForTimeout(600); // selected card scrolls into view smoothly
-  await page.getByRole("button", { name: "Move up" }).click();
-  await waitRoute();
-  const s2 = await state();
-  assert(JSON.stringify(s2.stopIds) !== JSON.stringify(s.stopIds), "Move up had no effect");
-  return `drag: ${before.stops.join(",")} → ${s.stops.join(",")}; Move up: → ${s2.stops.join(",")}`;
-});
-
-await test("J", "Save commits, Cancel discards", async () => {
-  const draftStops = (await state()).stops;
-  await page.getByRole("button", { name: "Save Changes" }).click();
-  const s = await state();
-  assert(!s.draft && JSON.stringify(s.committed) === JSON.stringify(draftStops), "save did not commit");
-  await page.getByRole("button", { name: "Edit Trip" }).click();
-  await page.evaluate(() => window.__tripStore.getState().selectStop(null)); // a card click toggles selection
-  await page.locator(".stop-card").nth(1).click();
-  await page.getByRole("button", { name: "Remove" }).click();
-  await page.locator(".tp-foot").getByRole("button", { name: "Cancel" }).click();
-  const s2 = await state();
-  assert(JSON.stringify(s2.committed) === JSON.stringify(draftStops) && !s2.draft, "cancel did not discard");
-  return "ok";
+  return `${before.stops.join(",")} → ${s.stops.join(",")}`;
 });
 
 await test("K", "Undo restores the previous valid itinerary", async () => {
@@ -308,13 +269,13 @@ await test("K", "Undo restores the previous valid itinerary", async () => {
   await waitRoute();
   const s = await state();
   assert(JSON.stringify(s.committed) !== JSON.stringify(before), "undo had no effect");
-  assert(JSON.stringify(s.committed) === JSON.stringify(["la-jolla-cove", "bencotto", "sunset-cliffs", "seaport-village"]), `unexpected: ${s.committed}`);
-  return "back to the design itinerary";
+  assert(s.routeSig === s.sig && (await pinCount()) === s.stops.length, "route / markers not restored with the trip");
+  return `${before.join(",")} → ${s.committed.join(",")}`;
 });
 
-await test("I", "Orb edit: 'Move Sunset Cliffs to the last stop' applies directly with Undo", async () => {
+await test("I", "Greg: 'Move Sunset Cliffs to the last stop' applies directly with Undo; removal too", async () => {
   await page.click(".ai-orb");
-  await page.locator(".assistant input").fill("Move Sunset Cliffs to the last stop.");
+  await page.locator(".greg .assistant__row input").fill("Move Sunset Cliffs to the last stop.");
   await page.waitForTimeout(200);
   await shot("I-prompt");
   await page.keyboard.press("Enter");
@@ -325,46 +286,35 @@ await test("I", "Orb edit: 'Move Sunset Cliffs to the last stop' applies directl
   assert(s.routeSig === s.sig, "map route not updated");
   assert(await page.locator(".toast").filter({ hasText: "Undo" }).count(), "no Undo toast");
   await shot("I-applied");
-  // Removing a stop is destructive: it still asks first, and Cancel leaves the trip unchanged.
   const before = (await state()).committed;
-  await page.click(".ai-orb");
-  await page.locator(".assistant input").fill("Remove Bencotto");
-  await page.keyboard.press("Enter");
-  await page.waitForSelector(".decision", { timeout: 8000 });
-  const asked = true;
-  if (asked) {
-    await shot("I-proposal");
-    await page.locator(".decision").getByRole("button", { name: "Cancel" }).click();
-  }
+  await greg("Remove Sunset Cliffs");
   const r = await state();
-  assert(JSON.stringify(r.committed) === JSON.stringify(before) && !r.draft, "reject changed the trip");
-  if (await page.locator(".assistant").count()) await page.getByRole("button", { name: "Close assistant" }).click().catch(() => {});
-  return `applied directly with Undo; removal ${asked ? "asked first and was cancelled" : "not proposed"}`;
+  assert(!r.committed.includes("sunset-cliffs") && r.committed.length === before.length - 1, "removal not applied");
+  await page.locator(".toast").getByRole("button", { name: /Undo/ }).click();
+  await waitRoute();
+  assert(JSON.stringify((await state()).committed) === JSON.stringify(before), "Undo did not restore the removal");
+  return "applied directly, each with Undo";
 });
 
-await test("L", "Route failure keeps itinerary and recovers", async () => {
+await test("L", "Route failure keeps the last valid itinerary", async () => {
   await page.locator(".demo-menu .demo-badge--btn").click();
   await page.getByLabel("Simulate routing outage").check();
   await page.locator(".demo-menu .demo-badge--btn").click();
-  await page.getByRole("button", { name: "Edit Trip" }).click();
-  await page.evaluate(() => window.__tripStore.getState().selectStop(null));
-  await page.locator(".stop-card").nth(1).click();
-  await page.getByRole("button", { name: "Move down" }).click();
-  await waitRoute();
+  const before = await state();
+  await greg("Move Sunset Cliffs to the first stop.");
   const s = await state();
-  assert(s.routeStatus === "error", `expected error, got ${s.routeStatus}`);
-  assert(s.stops.length === 4, "itinerary lost on routing failure");
-  await page.waitForSelector(".route-status--error");
+  assert(JSON.stringify(s.stopIds) === JSON.stringify(before.stopIds), "itinerary changed although the route failed");
+  const g = await page.evaluate(() => window.__tripStore.getState().assistant.greg);
+  assert(/couldn't recalculate/i.test(g?.say ?? ""), `failure not explained: ${g?.say}`);
   await shot("L-route-error");
+  await page.getByRole("button", { name: "Close Greg" }).click();
   await page.locator(".demo-menu .demo-badge--btn").click();
   await page.getByLabel("Simulate routing outage").uncheck();
   await page.locator(".demo-menu .demo-badge--btn").click();
-  await page.locator(".route-status--error").getByRole("button", { name: "Retry" }).click().catch(() => {});
-  await waitRoute();
+  await greg("Move Sunset Cliffs to the first stop.");
   const s2 = await state();
-  assert(s2.routeStatus === "ready", "retry did not recover");
-  await page.getByRole("button", { name: "Save Changes" }).click();
-  return "error shown, list preserved, retry recovered";
+  assert(s2.stops[0] === "sunset-cliffs" && s2.routeStatus === "ready", "did not recover after the outage");
+  return "change refused with the trip kept; works again after the outage";
 });
 
 await test("M", "Confirmation → navigation", async () => {
@@ -418,7 +368,7 @@ await test("P", "Typing stays responsive with map + glass active", async () => {
   await ta.pressSequentially("Add another beach after La Jolla Cove and spend more time there", { delay: 0 });
   const ms = Date.now() - t0;
   const perKey = ms / 63;
-  await page.getByRole("button", { name: "Close assistant" }).click();
+  await page.getByRole("button", { name: "Close Greg" }).click();
   assert(perKey < 40, `slow typing: ${perKey.toFixed(1)} ms/key`);
   return `${perKey.toFixed(1)} ms per keystroke (incl. automation overhead)`;
 });

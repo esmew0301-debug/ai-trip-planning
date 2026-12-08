@@ -47,7 +47,7 @@ for (const c of CASES) {
   await page.click(".ai-orb");
   await page.waitForSelector(".assistant input");
   await page.locator(".assistant input").fill(c.q);
-  await page.locator(".assistant").getByRole("button", { name: "Plan Trip" }).click();
+  await page.locator(".assistant").getByRole("button", { name: "Send" }).click();
   await page.waitForFunction(() => window.__tripStore.getState().mode === "ITINERARY_REVIEW", null, { timeout: 30000 });
   // the route for exactly these stops is ready
   await page
@@ -113,7 +113,7 @@ for (const c of CASES) {
 await page.evaluate(() => window.__tripStore.getState().newTrip());
 await page.click(".ai-orb");
 await page.locator(".assistant input").fill(CASES[0].q);
-await page.locator(".assistant").getByRole("button", { name: "Plan Trip" }).click();
+await page.locator(".assistant").getByRole("button", { name: "Send" }).click();
 await page.waitForFunction(() => window.__tripStore.getState().mode === "ITINERARY_REVIEW", null, { timeout: 30000 });
 await page.waitForTimeout(1500);
 await page.locator('.stop-card[aria-label^="Stop 2"]').click();

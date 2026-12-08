@@ -33,7 +33,7 @@ async function plan(q) {
   await wait(400);
   await page.click(".ai-orb");
   await page.locator(".assistant input").fill(q);
-  await page.locator(".assistant").getByRole("button", { name: "Plan Trip" }).click();
+  await page.locator(".assistant").getByRole("button", { name: "Send" }).click();
   await page.waitForFunction(() => window.__tripStore.getState().mode === "ITINERARY_REVIEW", null, { timeout: 30000 });
   await page.waitForFunction(() => {
     const s = window.__tripStore.getState();

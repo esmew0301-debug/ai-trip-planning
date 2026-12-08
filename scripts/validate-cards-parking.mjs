@@ -88,15 +88,15 @@ await wait(1200);
 // ——— F · less driving: the request through the AI input; diagnostics from the planning API ———
 await page.locator(".ai-orb").click();
 await page.locator(".assistant input").fill(REQUEST);
-const apiResp = page.waitForResponse((r) => r.url().includes("/api/planning") && r.request().method() === "POST");
-await page.locator(".assistant").getByRole("button", { name: "Plan Trip" }).click();
+const apiResp = page.waitForResponse((r) => r.url().includes("/api/greg") && r.request().method() === "POST");
+await page.locator(".assistant").getByRole("button", { name: "Send" }).click();
 const body = await (await apiResp).json();
 await idle();
 await page.waitForSelector(".trip-panel", { timeout: 10000 });
 await routeReady();
 await wait(1500);
 const tF = await T();
-const dg = body.diagnostics ?? body.proposal?.diagnostics ?? body.result?.diagnostics;
+const dg = body.turn?.actions?.find((a) => a.type === "create_itinerary")?.proposal?.diagnostics ?? body.diagnostics ?? body.proposal?.diagnostics;
 check("F: every requested step present, in order", JSON.stringify(tF.stops.map((s) => s.role)) === JSON.stringify(["Pickup", "Coffee", "Lunch", "Beach", "Seafood dinner"]), tF.stops.map((s) => `${s.role}=${s.placeId}`).join(", "));
 check("F: candidates compared by road driving time (diagnostics)", dg && dg.legSource === "road" && dg.evaluated >= 100, dg ? `${dg.evaluated} combinations · ${dg.legSource}` : "no diagnostics in response");
 check("F: chosen route drives less than choosing by rating alone", dg && dg.chosen.driveMinutes < dg.ratingOnly.driveMinutes, dg ? `${dg.chosen.driveMinutes} min vs ${dg.ratingOnly.driveMinutes} min (rating only) · nearest-next greedy ${dg.nearestNext.driveMinutes} min` : "");
@@ -248,19 +248,22 @@ check("C: Close returns to the route with the itinerary intact", (await page.loc
 await store(() => window.__tripStore.getState().setMapView("2d"));
 await wait(600);
 
-// ——— H · replace the coffee shop ———
+
+/** Say something to Greg (typed — simulated speech); wait for the change and its route. */
+async function sayGreg(text) {
+  if (!(await page.locator(".greg").count())) await page.click(".ai-orb");
+  await page.locator(".greg .assistant__row input").fill(text);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__tripStore.getState().assistant.phase !== "processing", null, { timeout: 30000 });
+  await routeReady();
+  await wait(600);
+}
+
+// ——— H · replace the coffee shop — by asking Greg ———
 const beforeH = await T();
 const schedBefore = await page.locator(".stop-card__when").allInnerTexts();
-await store((id) => window.__tripStore.getState().selectStop(id), beforeH.stops[1].id);
-await wait(600);
-await page.locator(".stop-card.is-selected").getByRole("button", { name: "Replace" }).click();
-await page.waitForFunction(() => window.__tripStore.getState().pickerCandidates.length >= 1, null, { timeout: 10000 });
-await wait(700);
-await page.locator(".place-opt").first().click();
-await wait(300);
-await page.locator(".picker__foot").getByRole("button", { name: "Replace" }).click();
-await routeReady();
-await wait(1200);
+await sayGreg("Find a different coffee shop.");
+await wait(800);
 const tH = await T();
 const schedAfter = await page.locator(".stop-card__when").allInnerTexts();
 check("H: coffee replaced, other stops unchanged, route ready", tH.stops[1].placeId !== beforeH.stops[1].placeId && tH.stops[1].role === "Coffee" && tH.stops.every((s, i) => i === 1 || s.placeId === beforeH.stops[i].placeId), `${beforeH.stops[1].placeId} → ${tH.stops[1].placeId}`);

@@ -14,7 +14,8 @@ import {
   signatureOf,
 } from "@/features/trip-editing/operations";
 import { TripContextSchema, TripSchema } from "@/lib/validation/schemas";
-import { BlockedError, fetchCatalogPhotos, fetchPlaceDetails, requestRevision, requestRoute, requestTrip, searchLivePlaces, type PlannerProviderInfo } from "@/services/client";
+import { BlockedError, fetchCatalogPhotos, fetchPlaceDetails, livePlacesOf, requestGreg, requestRoute, requestTrip, searchLivePlaces, type PlannerProviderInfo } from "@/services/client";
+import { gregProgressLabel, type GregAction, type GregOption, type GregPending, type GregTurn } from "@/services/greg/schema";
 import type { GoogleBlocker } from "@/services/google/errors";
 import type { Place } from "@/types/place";
 import { suggestAlternatives as localAlternatives } from "@/services/planning/demo-planner";
@@ -28,7 +29,6 @@ import type { RouteEntry, RouteResult, Trip } from "@/types/trip";
 import type { ParkingOption } from "@/types/experience";
 import { DemoAvailability, UnknownAvailability, optionsFromPlaces, parkingOptions, recommendParking } from "@/data/parking";
 import { classifyIntent } from "@/services/planning/scenic-planner";
-import { isFullPlanRequest } from "@/services/planning/intelligence/sequence";
 import { bestInsertPosition, findNamedPlaces } from "@/services/planning/demo-planner";
 import {
   addMessage,
@@ -63,6 +63,21 @@ export type AppMode =
   | "SIMULATED_NAVIGATION";
 
 export type AssistantPhase = "idle" | "input" | "processing" | "proposal" | "unsupported" | "error";
+
+/** What Greg's overlay shows: the last reply, a follow-up question with options, and the real operation running. */
+export type GregView = {
+  say?: string;
+  details?: string[];
+  options?: GregOption[];
+  /** The operation actually running ("Finding suitable alternatives…", "Recalculating your route…"). */
+  progress?: string;
+  /** What the user said (typed, standing in for speech). */
+  heard?: string;
+  pending?: GregPending;
+  /** The stop the conversation is about ("that's too far"). */
+  focusStopId?: string;
+  failed?: boolean;
+};
 
 export type Draft = {
   trip: Trip;
@@ -147,7 +162,7 @@ type State = {
   /** Bumped to ask the map to refit the whole trip. */
   fitRequest: number;
 
-  assistant: { phase: AssistantPhase; intent: "plan" | "revise"; input: string; message?: string; suggestions?: string[]; question?: boolean };
+  assistant: { phase: AssistantPhase; intent: "plan" | "revise"; input: string; message?: string; suggestions?: string[]; question?: boolean; greg?: GregView };
 
   routes: Record<string, RouteEntry>;
   lastReadySignature: string | null;
@@ -205,9 +220,12 @@ type Actions = {
   closeAssistant: () => void;
   setAssistantInput: (v: string) => void;
   setAssistantIntent: (i: "plan" | "revise") => void;
-  submitAssistant: (opts?: { inline?: boolean }) => Promise<void>;
+  /** Greg: send one utterance (typed in this prototype as a stand-in for speech). */
+  submitAssistant: (opts?: { inline?: boolean; text?: string }) => Promise<void>;
   /** Reply to the open question (e.g. "2 PM" for the pickup time) from the trip panel. */
   answerQuestion: (text: string) => Promise<void>;
+  /** Open Greg already asking something (e.g. the trip's open question). */
+  askGreg: (question: string) => void;
   /** Parking intent: open parking for the stop named in the text (or the selected / next stop). */
   openParkingFromText: (text: string) => boolean;
   // editing
@@ -450,15 +468,6 @@ export function parkingFor(s: Pick<State, "parkingSpots" | "parkingAvailability"
   return { options, recommendation: recommendParking(options), loading: false };
 }
 
-/** Reversible edits apply immediately (with Undo); removals, unlocks and big reorders ask first. */
-function isDirectApply(trip: Trip, ops: TripOperation[]): boolean {
-  const waypoint = (stopId: string) => findPlace(trip.stops.find((s) => s.id === stopId)?.placeId ?? "")?.category === "waypoint";
-  if (ops.some((o) => o.type === "SET_LOCK")) return false;
-  if (ops.some((o) => o.type === "REMOVE_STOP" && !waypoint(o.stopId))) return false;
-  const moves = ops.filter((o) => o.type === "MOVE_STOP").length;
-  return moves <= 1 || trip.mode === "scenic";
-}
-
 /** Stop id the car is about to drive to if it will be closed on arrival (demo hours), else undefined. */
 function closedTarget(confirmed: { trip: Trip; route: RouteResult }, legIndex: number, handled: string[]): string | undefined {
   const target = legTarget(confirmed.trip, legIndex);
@@ -609,10 +618,11 @@ export const useTripStore = create<TripStore>()(
       // ———————————————————————————————————————— assistant
       openAssistant: (intent) => {
         const s = get();
-        if (s.mode === "SIMULATED_NAVIGATION") return; // no long typing while driving
+        // While driving Greg opens compact over the map; navigation keeps running.
+        if (s.mode === "SIMULATED_NAVIGATION") return set({ assistant: { ...s.assistant, phase: "input", intent: "revise", input: "", greg: { focusStopId: s.assistant.greg?.focusStopId } } });
         const i = intent ?? (s.trip.stops.length ? "revise" : "plan");
         set({
-          assistant: { ...s.assistant, phase: "input", intent: i, message: undefined, suggestions: undefined },
+          assistant: { ...s.assistant, phase: "input", intent: i, message: undefined, suggestions: undefined, greg: { focusStopId: s.assistant.greg?.focusStopId } },
           mode: i === "plan" ? "PREFERENCE_INPUT" : "AI_REVISION",
           returnMode: s.mode === "ITINERARY_REVIEW" || s.mode === "ITINERARY_EDITING" ? "ITINERARY_REVIEW" : s.mode === "HOME" ? "HOME" : s.returnMode,
           detail: null,
@@ -623,8 +633,11 @@ export const useTripStore = create<TripStore>()(
         const s = get();
         // Closing the assistant while an AI proposal is pending discards the proposal (never auto-applies).
         const draft = s.draft?.origin === "ai" ? null : s.draft;
+        // Closing drops an unanswered question; the stop being discussed is remembered.
+        const greg: GregView = { focusStopId: s.assistant.greg?.focusStopId };
+        if (s.mode === "SIMULATED_NAVIGATION") return set({ assistant: { ...s.assistant, phase: "idle", message: undefined, greg } });
         set({
-          assistant: { ...s.assistant, phase: "idle", message: undefined, suggestions: undefined },
+          assistant: { ...s.assistant, phase: "idle", message: undefined, suggestions: undefined, greg },
           draft,
           mode: draft ? "ITINERARY_EDITING" : s.returnMode,
         });
@@ -632,14 +645,17 @@ export const useTripStore = create<TripStore>()(
       setAssistantInput: (input) => set((s) => ({ assistant: { ...s.assistant, input } })),
       setAssistantIntent: (intent) =>
         set((s) => ({ assistant: { ...s.assistant, intent, phase: "input", message: undefined, suggestions: undefined }, mode: intent === "plan" ? "PREFERENCE_INPUT" : "AI_REVISION" })),
+      askGreg: (question) => {
+        get().openAssistant();
+        set((st) => ({ assistant: { ...st.assistant, greg: { ...st.assistant.greg, say: question } } }));
+      },
       answerQuestion: async (text) => {
         if (!text.trim()) return;
-        set((s) => ({ assistant: { ...s.assistant, input: text.trim() } }));
-        await get().submitAssistant({ inline: true });
+        await get().submitAssistant({ text: text.trim() });
       },
       submitAssistant: async (opts): Promise<void> => {
         const s = get();
-        const text = s.assistant.input.trim();
+        const text = (opts?.text ?? s.assistant.input).trim();
         if (!text || s.assistant.phase === "processing") return;
         assistantAbort?.abort();
         const ctrl = new AbortController();
@@ -648,141 +664,43 @@ export const useTripStore = create<TripStore>()(
         // after another trip was opened is dropped, never applied to the trip now on screen.
         const sid = s.sessionId;
         const stale = () => ctrl.signal.aborted || get().sessionId !== sid;
-        const said = (reply: string | undefined) => (st: State) => ({ messages: addMessage(addMessage(st.messages, "user", text), "assistant", reply ?? "") });
-        const current = displayTrip(s);
-        const hasTrip = current.stops.length > 0;
-        const kind = classifyIntent(text);
+        const driving = s.mode === "SIMULATED_NAVIGATION" && !!s.nav && !!s.confirmed;
+        const base = driving ? s.confirmed!.trip : displayTrip(s);
+        const hasTrip = base.stops.length > 0;
+        const g = s.assistant.greg ?? {};
 
         // —— parking: open parking for the named (or selected / next) stop. No server round trip needed.
-        if (kind === "parking" && hasTrip && get().openParkingFromText(text)) return;
+        if (!driving && classifyIntent(text) === "parking" && hasTrip && get().openParkingFromText(text)) return;
 
-        // The user never picks "plan" vs "change": an existing trip is revised unless the request is a
-        // different kind of trip (a scenic drive from a normal trip) — the server can also say "new trip".
-        // A complete itinerary described again ("start from home, airport, coffee, lunch…") is always a new plan.
-        let intent: "plan" | "revise" = hasTrip && !(kind === "scenic" && current.mode !== "scenic") && !isFullPlanRequest(text) ? "revise" : "plan";
-        const inline = !!opts?.inline && intent === "revise";
-        set({ assistant: { ...s.assistant, phase: "processing", intent, message: undefined, suggestions: undefined, question: false }, mode: inline ? s.mode : intent === "plan" ? "PLANNING" : "AI_REVISION", planningSteps: [] });
-        const started = performance.now();
-        // A short minimum keeps the processing state legible; no fake token streaming.
-        const settle = async () => {
-          const wait = 650 - (performance.now() - started);
-          if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-        };
-        let revisionFailure: { message: string; suggestions: string[] } | null = null;
-        const fail = (message: string, phase: AssistantPhase = "unsupported", suggestions: string[] = []): void => {
-          set((st) => ({ ...said(message)(st), assistant: { ...st.assistant, phase, message, suggestions }, mode: intent === "plan" ? "PREFERENCE_INPUT" : "AI_REVISION" }));
-        };
-        try {
-          if (intent === "revise") {
-            const base = displayTrip(get());
-            const r = await requestRevision(text, base, ctrl.signal, get().tripContext ?? undefined);
-            await settle();
-            if (stale()) return;
-            if (r.kind === "new-trip" || r.kind === "scenic") intent = "plan";
-            else if (r.kind === "unsupported") {
-              // Not an edit of this trip — maybe a whole new plan ("a coastal afternoon with Italian food").
-              // Try planning; the current trip stays one Undo away. If that fails too, explain the edit failure.
-              revisionFailure = r;
-              intent = "plan";
-            }
-            else if (r.kind === "answer") {
-              set((st) => ({ ...said([r.message, ...r.details].join(" "))(st), assistant: { ...st.assistant, phase: "input", input: "", message: [r.message, ...r.details].join(" "), question: true }, mode: "AI_REVISION" }));
-              return;
-            } else if (r.kind === "context") {
-              // Memory-only update: nothing in the itinerary changes.
-              set((st) => ({ ...said(r.summary)(st), tripContext: r.context, assistant: { ...st.assistant, phase: "input", input: "", message: r.summary }, mode: "AI_REVISION" }));
-              return;
-            } else {
-              if (r.places?.length) get().registerLivePlaces(r.places);
-              let next: Trip;
-              try {
-                next = applyOperations(base, r.operations);
-              } catch (e) {
-                return fail((e as Error).message);
-              }
-              const before = new Map(base.stops.map((st, i) => [st.id, i]));
-              const changed = next.stops.filter((st, i) => before.get(st.id) !== i).map((st) => st.id);
-              if (r.context) set({ tripContext: r.context });
-              if (!get().draft && isDirectApply(base, r.operations)) {
-                // Unambiguous and reversible: apply now, confirm briefly, offer Undo.
-                const cur = get();
-                set({
-                  ...said(r.summary)(cur),
-                  history: [...cur.history, cur.trip].slice(-20),
-                  trip: { ...next, status: "draft" },
-                  confirmed: null,
-                  selectedStopId: changed[0] ?? cur.selectedStopId,
-                  assistant: { ...cur.assistant, phase: "idle", input: "" },
-                  mode: "ITINERARY_REVIEW",
-                  returnMode: "ITINERARY_REVIEW",
-                });
-                get().showToast(r.summary, { undo: true });
-                return;
-              }
-              set((st) => ({
-                ...said(r.summary)(st),
-                draft: { trip: next, origin: "ai", instruction: text, summary: r.summary, details: r.details, changedStopIds: changed },
-                selectedStopId: changed[0] ?? st.selectedStopId,
-                assistant: { ...st.assistant, phase: "proposal" },
-                mode: "AI_REVISION",
-              }));
-              return;
-            }
-            set((st) => ({ assistant: { ...st.assistant, intent: "plan" }, mode: "PLANNING" }));
-          }
-
-          // A new plan while a trip is open is a NEW trip: it gets no memory from the open one (that
-          // trip is saved to History as it is). Planning into this trip's empty map keeps its own memory.
-          const r = await requestTrip(text, ctrl.signal, { context: hasTrip ? undefined : (get().tripContext ?? undefined) });
-          await settle();
-          if (stale()) return;
-          if (!r.ok) {
-            if (r.blocker) get().noteBlocker(r.blocker);
-            if (revisionFailure && !r.blocker) {
-              intent = "revise";
-              return fail(revisionFailure.message, "unsupported", revisionFailure.suggestions);
-            }
-            return fail(r.error, r.blocker ? "error" : "unsupported", r.suggestions);
-          }
-          if (r.proposal.places?.length) get().registerLivePlaces(r.proposal.places);
-          const cur = get();
-          const p = r.proposal;
-          const replaced = hasContent(cur.trip, cur.draft?.trip ?? null);
-          const ready = p.trip.mode === "scenic" ? `Your ${p.trip.title.toLowerCase()} is ready.` : "Your trip is ready.";
-          set({
-            // Replacing an open trip: that trip goes to History unchanged; this one is a new session.
-            ...(replaced ? { sessions: sessionsWithActive(cur), ...cleanSession() } : {}),
-            messages: addMessage(addMessage(replaced ? [] : cur.messages, "user", text), "assistant", ready),
-            history: [],
-            trip: p.trip,
-            draft: null,
-            preferences: p.preferences,
-            planningSteps: p.steps,
-            tripContext: p.context ?? null,
-            provider: r.provider,
-            selectedStopId: null,
-            detail: null,
-            parkingPlaceId: null,
-            parkingStopId: null,
-            parkingOptionId: null,
-            highlightId: null,
-            assistant: { ...cur.assistant, phase: "idle", input: "" },
-            mode: "ITINERARY_REVIEW",
-            returnMode: "ITINERARY_REVIEW",
-            confirmed: null,
-          });
-          const open = p.context?.openQuestions[0];
-          // An open question is asked in the trip panel, with its own reply field — not in a toast.
-          void open;
-          get().showToast(replaced ? `${ready} Your previous trip is in History.` : ready);
-          get().ensurePlaceDetails(p.trip.stops.map((x) => x.placeId));
-          // "Where can I park at Balboa Park?" with no trip: plan the place, then show its parking.
-          if (kind === "parking" && p.trip.stops[0]) get().toggleParking(p.trip.stops[0].placeId, p.trip.stops[0].id);
-        } catch (e) {
-          if (stale()) return;
-          if (e instanceof BlockedError) get().noteBlocker(e.blocker);
-          fail(`Something went wrong: ${(e as Error).message}. Your trip hasn't changed.`, "error");
+        set({
+          assistant: { ...s.assistant, phase: "processing", input: text, message: undefined, suggestions: undefined, question: false, greg: { ...g, heard: text, say: undefined, details: undefined, options: undefined, failed: false, progress: gregProgressLabel(text, hasTrip) } },
+          ...(driving ? {} : { mode: hasTrip ? ("AI_REVISION" as const) : ("PLANNING" as const), planningSteps: hasTrip ? s.planningSteps : [] }),
+        });
+        const res = await requestGreg(
+          {
+            utterance: text,
+            trip: base,
+            context: s.tripContext ?? undefined,
+            places: livePlacesOf(base) as never, // live (Google) places only; validated by the API
+            pending: g.pending,
+            focusStopId: g.focusStopId ?? s.selectedStopId ?? undefined,
+            ...(driving ? drivingRefs(s.confirmed!.trip, s.nav!) : {}),
+          },
+          ctrl.signal,
+        ).catch((e: Error) => ({ ok: false as const, error: e.name === "AbortError" ? "" : `I couldn't reach the planner (${e.message}).`, blocker: e instanceof BlockedError ? e.blocker : undefined }));
+        if (stale()) return;
+        if (!res.ok) {
+          if (res.blocker) get().noteBlocker(res.blocker);
+          return gregSays({ say: `${res.error} Your trip hasn't changed.`, failed: true, heard: text }, driving);
         }
+        const turn = res.turn;
+        if (turn.places?.length) get().registerLivePlaces(turn.places as Place[]);
+        set((st) => ({ messages: addMessage(addMessage(st.messages, "user", text), "assistant", turn.ask?.question ?? turn.say) }));
+        // A follow-up question: wait for the answer, with one-tap options.
+        if (turn.ask) return gregSays({ say: turn.failed ? `${turn.say} ${turn.ask.question}` : turn.ask.question, options: turn.ask.options, pending: turn.pending, focusStopId: turn.focusStopId ?? g.focusStopId, heard: text }, driving);
+        // An answer, or something Greg couldn't do: nothing changes, the reply stays on screen.
+        if (!turn.actions.length) return gregSays({ say: turn.say, details: turn.details, failed: turn.failed, focusStopId: g.focusStopId, heard: text }, driving);
+        await executeGreg(turn, text, base, driving, stale);
       },
       openParkingFromText: (text) => {
         const s = get();
@@ -1395,3 +1313,203 @@ export function scheduleFor(s: Pick<State, "routes">, trip: Trip) {
 }
 
 export { localAlternatives };
+
+// ———————————————————————————————————————— Greg: executing a turn
+//
+// Greg's server returns structured actions; they are applied here to the ONE itinerary the whole
+// app renders from (sidebar, markers, route, schedule, navigation, rail). The new route is
+// recalculated before Greg confirms; if it fails, the previous itinerary is restored.
+
+/** While driving: which stops are behind the car (or where it is parked), and which one is next. */
+function drivingRefs(trip: Trip, nav: NavState): { doneStopIds: string[]; nextStopId?: string } {
+  const dep = nav.arrived ? nav.legIndex + 1 : nav.legIndex; // the point the car last left (or is at)
+  // Points: [Home?, ...stops, Home?] — with Home first, point i is stop i - 1.
+  const doneCount = trip.originId ? dep : dep + 1;
+  const next = trip.stops[trip.originId ? dep : dep + 1];
+  return { doneStopIds: trip.stops.slice(0, Math.max(0, doneCount)).map((x) => x.id), nextStopId: next?.id };
+}
+
+/** Greg stays open with a reply (an answer, a question, or why something couldn't be done). */
+function gregSays(view: GregView, driving: boolean) {
+  useTripStore.setState((st) => ({
+    assistant: { ...st.assistant, phase: "input", input: "", greg: { ...view, progress: undefined } },
+    ...(driving ? {} : { mode: st.trip.stops.length || st.draft ? ("AI_REVISION" as const) : ("PREFERENCE_INPUT" as const) }),
+  }));
+}
+
+function gregProgress(progress: string) {
+  useTripStore.setState((st) => ({ assistant: { ...st.assistant, greg: { ...st.assistant.greg, progress } } }));
+}
+
+/** Done: Greg collapses so the updated plan and map are visible; a short confirmation (with Undo) remains. */
+function gregDone(say: string, opts: { undo: boolean; focusStopId?: string; driving: boolean }) {
+  useTripStore.setState((st) => ({
+    assistant: { ...st.assistant, phase: "idle", input: "", greg: { focusStopId: opts.focusStopId } },
+    ...(opts.driving ? {} : { mode: "ITINERARY_REVIEW" as const, returnMode: "ITINERARY_REVIEW" as const }),
+  }));
+  useTripStore.getState().showToast(say, { undo: opts.undo });
+}
+
+function toOperation(a: GregAction): TripOperation | null {
+  switch (a.type) {
+    case "replace_destination":
+      return { type: "REPLACE_STOP", stopId: a.stopId, newPlaceId: a.placeId, reason: a.reason };
+    case "remove_destination":
+      return { type: "REMOVE_STOP", stopId: a.stopId };
+    case "add_destination":
+      return a.operation as TripOperation;
+    case "reorder_destination":
+      return { type: "MOVE_STOP", stopId: a.stopId, newPosition: a.position };
+    case "set_duration":
+      return { type: "SET_DURATION_EXACT", stopId: a.stopId, minutes: a.minutes };
+    case "set_departure":
+      return { type: "SET_DEPART", minutes: a.minutes };
+    case "adjust_itinerary":
+      return a.operation as TripOperation;
+    default:
+      return null;
+  }
+}
+
+/** Resolves when the route for this signature is ready or has failed (or after a timeout). */
+function waitRoute(sig: string, timeoutMs = 30000): Promise<"ready" | "error"> {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const check = () => {
+      const e = useTripStore.getState().routes[sig];
+      if (e?.status === "ready") return resolve("ready");
+      if (e?.status === "error" || Date.now() - started > timeoutMs) return resolve("error");
+      setTimeout(check, 100);
+    };
+    check();
+  });
+}
+
+/** Driving time before → after, only when both routes were actually calculated. */
+function driveDelta(before: RouteResult | undefined, after: RouteResult | undefined): string | undefined {
+  if (!before || !after || !before.legs.length || !after.legs.length) return undefined;
+  const a = Math.round(before.legs.reduce((x, l) => x + l.durationSeconds, 0) / 60);
+  const b = Math.round(after.legs.reduce((x, l) => x + l.durationSeconds, 0) / 60);
+  if (a === b) return undefined;
+  return b < a ? `${a - b} min less driving.` : `${b - a} min more driving.`;
+}
+
+/** The stop a turn's focus refers to after the change (a replaced stop gets a new id at the same position). */
+function focusAfter(base: Trip, next: Trip, focus: string | undefined): string | undefined {
+  if (!focus) return undefined;
+  if (next.stops.some((x) => x.id === focus)) return focus;
+  const i = base.stops.findIndex((x) => x.id === focus);
+  return i >= 0 ? next.stops[i]?.id : undefined;
+}
+
+/** A new itinerary from Greg: replaces the open trip (which goes to History unchanged). */
+function commitProposal(p: import("@/types/planning").TripProposal, provider: PlannerProviderInfo, text: string, say: string) {
+  const st = useTripStore.getState();
+  if (p.places?.length) st.registerLivePlaces(p.places);
+  const cur = useTripStore.getState();
+  const replaced = hasContent(cur.trip, cur.draft?.trip ?? null);
+  useTripStore.setState({
+    ...(replaced ? { sessions: sessionsWithActive(cur), ...cleanSession() } : {}),
+    messages: addMessage(addMessage(replaced ? [] : cur.messages, "user", text), "assistant", say),
+    history: [],
+    trip: p.trip,
+    draft: null,
+    preferences: p.preferences,
+    planningSteps: p.steps,
+    tripContext: p.context ?? null,
+    provider,
+    selectedStopId: null,
+    detail: null,
+    parkingPlaceId: null,
+    parkingStopId: null,
+    parkingOptionId: null,
+    highlightId: null,
+    confirmed: null,
+  });
+  gregDone(replaced ? `${say} Your previous trip is in History.` : say, { undo: false, driving: false });
+  useTripStore.getState().ensurePlaceDetails(p.trip.stops.map((x) => x.placeId));
+  // "Where can I park at Balboa Park?" with no trip: plan the place, then show its parking.
+  if (classifyIntent(text) === "parking" && p.trip.stops[0]) useTripStore.getState().toggleParking(p.trip.stops[0].placeId, p.trip.stops[0].id);
+}
+
+async function executeGreg(turn: GregTurn, text: string, base: Trip, driving: boolean, stale: () => boolean) {
+  const store = useTripStore;
+  const create = turn.actions.find((a) => a.type === "create_itinerary");
+  if (create && create.type === "create_itinerary") {
+    if (driving) return gregSays({ say: "End the route first — then I'll plan the new trip.", failed: true, heard: text }, driving);
+    return commitProposal(create.proposal as never, create.provider, text, turn.say);
+  }
+  if (turn.actions.some((a) => a.type === "undo")) {
+    if (driving) return gregSays({ say: "Undo isn't available while driving.", failed: true, heard: text }, driving);
+    if (!store.getState().history.length) return gregSays({ say: "There's nothing to undo yet.", failed: true, heard: text }, driving);
+    store.getState().undo();
+    return gregDone(turn.say, { undo: false, driving });
+  }
+  const prefs = [...turn.actions].reverse().find((a) => a.type === "update_preferences");
+  const ctx = prefs && prefs.type === "update_preferences" ? (prefs.context as TripContext) : store.getState().tripContext;
+  const ops = turn.actions.map(toOperation).filter((o): o is TripOperation => !!o);
+  if (!ops.length) {
+    store.setState({ tripContext: ctx });
+    return gregDone(turn.say, { undo: false, driving, focusStopId: store.getState().assistant.greg?.focusStopId });
+  }
+  // Validate against the current itinerary: unknown stops/places or locked stops are refused here.
+  let next: Trip;
+  try {
+    next = applyOperations(base, ops);
+  } catch (e) {
+    return gregSays({ say: `${(e as Error).message}. I kept your trip as it was.`, failed: true, heard: text }, driving);
+  }
+  const focus = focusAfter(base, next, turn.focusStopId);
+  const ids = routePlaceIds(next);
+  const sig = signatureOf(ids);
+  const before = store.getState();
+  const oldRoute = routeFor(before, base) ?? undefined;
+
+  if (!driving) {
+    const prevTrip = before.trip;
+    store.setState({
+      history: [...before.history, prevTrip].slice(-20),
+      trip: { ...next, status: "draft" },
+      draft: null,
+      confirmed: null,
+      tripContext: ctx,
+      selectedStopId: null,
+      detail: null,
+    });
+    gregProgress("Recalculating your route…");
+    store.getState().ensureRoute(ids);
+    const r = await waitRoute(sig);
+    if (stale()) return;
+    if (r === "error") {
+      // Keep the last valid itinerary.
+      store.setState((st) => ({ trip: prevTrip, history: st.history.slice(0, -1) }));
+      return gregSays({ say: "I couldn't recalculate the route, so I kept your previous trip.", failed: true, heard: text }, driving);
+    }
+    const delta = driveDelta(oldRoute, store.getState().routes[sig]?.status === "ready" ? (store.getState().routes[sig] as { result: RouteResult }).result : undefined);
+    return gregDone([turn.say, delta].filter(Boolean).join(" "), { undo: true, focusStopId: focus, driving });
+  }
+
+  // Driving: reroute from where the car is; the rail, turn card and ETA follow the confirmed trip.
+  gregProgress("Recalculating your route…");
+  store.getState().ensureRoute(ids);
+  const r = await waitRoute(sig);
+  const st = store.getState();
+  if (stale() || st.mode !== "SIMULATED_NAVIGATION" || !st.nav || !st.confirmed) return;
+  if (r === "error") return gregSays({ say: "I couldn't recalculate the route, so we're continuing on the current one.", failed: true, heard: text }, driving);
+  const route = (st.routes[sig] as { result: RouteResult }).result;
+  // The car restarts the leg from the place it last left (or is parked at).
+  const old = st.confirmed.trip;
+  const dep = st.nav.arrived ? st.nav.legIndex + 1 : st.nav.legIndex;
+  const depStop = old.originId ? (dep === 0 ? null : old.stops[dep - 1]) : old.stops[dep];
+  const j = depStop ? next.stops.findIndex((x) => x.id === depStop.id) : -1;
+  const legIndex = Math.max(0, Math.min(route.legs.length - 1, depStop ? (next.originId ? j + 1 : j) : 0));
+  const trip = { ...next, status: "navigating" as const };
+  store.setState({
+    confirmed: { trip, route },
+    trip,
+    tripContext: ctx,
+    history: [...st.history, st.trip].slice(-20),
+    nav: { ...st.nav, legIndex, meters: 0, arrived: false, playing: false, closureStopId: undefined },
+  });
+  gregDone([turn.say, driveDelta(oldRoute ?? st.confirmed.route, route), "Route updated."].filter(Boolean).join(" "), { undo: false, focusStopId: focus, driving });
+}

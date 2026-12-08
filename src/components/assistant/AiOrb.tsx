@@ -5,7 +5,7 @@ export type OrbState = "idle" | "ready" | "processing" | "responding" | "error" 
 
 export function useOrbState(): OrbState {
   return useTripStore((s) => {
-    if (s.mode === "SIMULATED_NAVIGATION") return s.nav?.closureStopId ? "responding" : "driving";
+    if (s.mode === "SIMULATED_NAVIGATION" && s.assistant.phase === "idle") return s.nav?.closureStopId ? "responding" : "driving";
     if (s.mode === "ROUTE_CONFIRMATION") return "confirmation";
     switch (s.assistant.phase) {
       case "processing":
@@ -23,25 +23,22 @@ export function useOrbState(): OrbState {
   });
 }
 
-/** The AI assistant character (upper-right): a solid, luminous blue sphere with two pill eyes. */
+/**
+ * Greg (upper-right): a solid, luminous blue sphere with two pill eyes. Tapping it stands in for
+ * saying "Hey, Greg" — this prototype has no wake word or microphone.
+ */
 export function AiOrb() {
   const state = useOrbState();
   const open = useTripStore((s) => s.openAssistant);
   const close = useTripStore((s) => s.closeAssistant);
   const phase = useTripStore((s) => s.assistant.phase);
-  const label =
-    state === "driving"
-      ? "Assistant — voice only while driving (not in this demo)"
-      : phase === "idle"
-        ? "Open AI trip assistant"
-        : "Close AI trip assistant";
+  const label = phase === "idle" ? "Hey, Greg (simulated voice activation)" : "Greg is open — tap to dismiss";
   return (
     <button
       className="ai-orb"
       data-state={state}
       aria-label={label}
-      title={state === "driving" ? "While driving the assistant is voice-only. Voice isn't part of this demo." : "AI trip assistant"}
-      disabled={state === "driving"}
+      title={phase === "idle" ? "“Hey, Greg” — tap to talk (simulated: type what you'd say)" : "Dismiss Greg"}
       onClick={() => (phase === "idle" ? open() : close())}
     >
       <span className="ai-orb__body">

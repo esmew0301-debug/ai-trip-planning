@@ -71,11 +71,11 @@ await page.locator(".ai-orb").click();
 await page.waitForSelector(".assistant");
 await wait(400);
 await shot("B-ai-input.png");
-check("B: title + placeholder + Plan Trip, nothing else", (await page.locator(".assistant__title").innerText()) === "Where would you like to go?" && (await page.locator(".assistant input").getAttribute("placeholder")) === "Tell me your plan..." && (await page.locator(".assistant").getByRole("button", { name: "Plan Trip" }).count()) === 1 && (await page.locator(".assistant .chip-btn, .assistant li").count()) === 0);
+check("B: title + placeholder + Send, nothing else", (await page.locator(".assistant__title").innerText()) === "Where would you like to go?" && (await page.locator(".assistant input").getAttribute("placeholder")) === "Tell me your plan..." && (await page.locator(".assistant").getByRole("button", { name: "Send" }).count()) === 1 && (await page.locator(".assistant .chip-btn, .assistant li").count()) === 0);
 
 // ——— 29 · the exact request ———
 await page.locator(".assistant input").fill(REQUEST);
-await page.locator(".assistant").getByRole("button", { name: "Plan Trip" }).click();
+await page.locator(".assistant").getByRole("button", { name: "Send" }).click();
 await idle();
 await page.waitForSelector(".trip-panel", { timeout: 10000 });
 await routeReady();
@@ -93,19 +93,21 @@ check("29: route rendered on the map", (await page.locator(".mk-pin").count()) >
 check("29: left panel opened automatically", await page.locator(".trip-panel").isVisible());
 await shot("29-six-stage-itinerary.png");
 
-// ——— D · the question has a visible answer field; "2 PM" updates the pickup ———
+// ——— D · the open question is answered by talking to Greg ("2 PM" updates the pickup) ———
 const q = page.locator(".tp-question");
-check("D: pickup question shown with an input", (await q.count()) === 1 && (await q.locator("input").isVisible()), (await q.locator("label").innerText().catch(() => "")));
+check("D: pickup question shown, answered through Greg (no separate form)", (await q.count()) === 1 && (await q.locator("input").count()) === 0 && (await q.getByRole("button", { name: "Answer Greg" }).count()) === 1, await q.locator(".tp-question__text").innerText().catch(() => ""));
 await shot("D-question.png");
-await q.locator("input").fill("2 PM");
-await q.getByRole("button", { name: "Send" }).click();
+await q.getByRole("button", { name: "Answer Greg" }).click();
+await page.waitForSelector(".greg");
+check("D: Greg opens asking the question", /pickup|airport|time/i.test(await page.locator(".greg .assistant__title").innerText()));
+await page.locator(".greg .assistant__row input").fill("2 PM");
+await page.keyboard.press("Enter");
 await page.waitForFunction(() => window.__tripStore.getState().trip.stops[0].constraint?.scheduledMinutes === 840, null, { timeout: 10000 });
 await routeReady();
-await wait(800);
+await wait(900);
 const t2 = await T();
 check("D: '2 PM' set the pickup time (no new trip)", t2.stops[0].constraint.scheduledMinutes === 840 && t2.stops.length === 5 && t2.id === t1.id);
-check("D: question gone, toast confirms", (await page.locator(".tp-question").count()) === 0 && /pickup at 2:00 PM/i.test(await page.locator(".toast").innerText().catch(() => "")));
-check("D: assistant overlay did not take over", (await page.locator(".assistant").count()) === 0);
+check("D: question gone, toast confirms, Greg collapsed", (await page.locator(".tp-question").count()) === 0 && /2:00 PM/i.test(await page.locator(".toast").innerText().catch(() => "")) && (await page.locator(".greg").count()) === 0, await page.locator(".toast").innerText().catch(() => ""));
 await shot("D-answered.png");
 
 // ——— F · summary collapse ———
@@ -125,59 +127,45 @@ const foot = await page.locator(".tp-foot").boundingBox();
 const panelBox = await page.locator(".trip-panel").boundingBox();
 check("J: Start Route visible and inside the panel", (await page.locator(".tp-go").isVisible()) && foot.y + foot.height <= panelBox.y + panelBox.height + 1 && panelBox.y + panelBox.height <= 940);
 
-// ——— G · replace lunch ———
+
+/** Say something to Greg (typed — simulated speech); wait for the change and its route. */
+async function sayGreg(text) {
+  if (!(await page.locator(".greg").count())) await page.click(".ai-orb");
+  await page.locator(".greg .assistant__row input").fill(text);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__tripStore.getState().assistant.phase !== "processing", null, { timeout: 30000 });
+  await routeReady();
+  await wait(600);
+}
+
+// ——— G · replace lunch — by asking Greg (no manual replace sheet) ———
 const lunch = t2.stops.find((s) => s.role === "Lunch");
-await store((id) => window.__tripStore.getState().selectStop(id), lunch.id);
-await wait(700);
-await page.locator(`.stop-card[aria-label^="Stop 3"]`).getByRole("button", { name: "Replace" }).click();
-await page.waitForSelector(".picker");
-await page.waitForFunction(() => window.__tripStore.getState().pickerCandidates.length >= 3, null, { timeout: 10000 });
-await wait(900);
-check("G: replace sheet with search bar 'Search places...'", (await page.locator(".picker input").getAttribute("placeholder")) === "Search places...");
-check("G: alternatives are restaurants", await store(() => { const s = window.__tripStore.getState(); return s.pickerCandidates.length >= 3; }));
-const candMarkers = await page.locator(".mk-cand").count();
-check("G: alternatives shown as map markers", candMarkers >= 3, `${candMarkers} markers`);
-await shot("G-replace-lunch.png");
-// list → marker
-await page.locator(".place-opt").nth(1).click();
-await wait(500);
-const listPick = await store(() => window.__tripStore.getState().pickerPreviewPlaceId);
-check("G: clicking a list result highlights its marker", (await page.locator(".mk-cand.is-active").count()) === 1 && !!listPick);
-// marker → list
-await page.locator(".mk-cand:not(.is-active)").first().click({ force: true });
-await wait(500);
-const markerPick = await store(() => window.__tripStore.getState().pickerPreviewPlaceId);
-check("G: clicking a marker highlights its list row", markerPick !== listPick && (await page.locator(".place-opt.is-active").count()) === 1);
-await shot("G-replace-preview.png");
 const before = (await T()).stops.map((s) => s.id);
-await page.locator(".picker__foot").getByRole("button", { name: "Replace" }).click();
-await routeReady();
-await wait(600);
+await sayGreg("Find a different lunch place.");
 const t3 = await T();
-check("G: only the lunch stop changed; role kept; applied without a Save step", t3.stops[2].placeId === markerPick && t3.stops[2].role === "Lunch" && t3.stops.every((s, i) => i === 2 || s.id === before[i]) && !(await store(() => !!window.__tripStore.getState().draft)));
-check("G: confirmation with Undo", /Replaced .+ Route updated/.test(await page.locator(".toast").innerText()) && (await page.locator(".toast").getByRole("button", { name: /Undo/ }).count()) === 1);
+const li = t3.stops.findIndex((s) => s.role === "Lunch");
+check("G: only the lunch stop changed; role kept; applied without a Save step", t3.stops[li].placeId !== lunch.placeId && t3.stops.every((s, i) => i === li || s.id === before[i]) && !(await store(() => !!window.__tripStore.getState().draft)), `${lunch.placeId} → ${t3.stops[li].placeId}`);
+check("G: confirmation with Undo", /Replaced/.test(await page.locator(".toast").innerText()) && (await page.locator(".toast").getByRole("button", { name: /Undo/ }).count()) === 1, await page.locator(".toast").innerText());
+check("G: no manual replace sheet exists", (await page.locator(".picker, .stop-card button:has-text('Replace')").count()) === 0);
+await shot("G-replace-lunch.png");
 await page.locator(".toast").getByRole("button", { name: /Undo/ }).click();
+await routeReady();
 await wait(400);
-check("G: Undo restores the original lunch", (await T()).stops[2].placeId === lunch.placeId);
+check("G: Undo restores the original lunch", (await T()).stops[li].placeId === lunch.placeId);
 
 // ——— H · replace beach ———
 const beforeH = await T();
 const beach = beforeH.stops.find((s) => s.role === "Beach");
-await store((id) => window.__tripStore.getState().selectStop(id), beach.id);
-await wait(700);
-await page.locator(`.stop-card[aria-label^="Stop 4"]`).getByRole("button", { name: "Replace" }).click();
-await page.waitForFunction(() => window.__tripStore.getState().pickerCandidates.length >= 2, null, { timeout: 10000 });
-await wait(800);
-const beachCands = await store(() => window.__tripStore.getState().pickerCandidates);
-const allBeaches = await store((ids) => ids.length > 0 && ids.slice(0, 3).every((id) => /beach|shores|cove|pier/.test(id)), beachCands);
-await shot("H-replace-beach.png");
-await page.locator(".place-opt").first().click();
-await wait(300);
-await page.locator(".picker__foot").getByRole("button", { name: "Replace" }).click();
-await routeReady();
+const bi = beforeH.stops.indexOf(beach);
+await sayGreg("Replace the beach with another beach.");
 const t4 = await T();
-check("H: beach alternatives offered and chosen; others unchanged", allBeaches && t4.stops[3].placeId !== beach.placeId && t4.stops[3].role === "Beach" && t4.stops.every((s, i) => i === 3 || s.id === beforeH.stops[i].id), t4.stops[3].placeId);
-check("H: pickup cannot be replaced through the optional flow", await store((id) => { window.__tripStore.getState().selectStop(id); return true; }, t4.stops[0].id).then(async () => { await wait(500); return (await page.locator(`.stop-card[aria-label^="Stop 1"]`).getByRole("button", { name: "Replace" }).count()) === 0; }));
+await shot("H-replace-beach.png");
+check("H: a beach replaces the beach; others unchanged", t4.stops[bi].placeId !== beach.placeId && /beach|shores|cove|pier/.test(t4.stops[bi].placeId) && t4.stops[bi].role === "Beach" && t4.stops.every((s, i) => i === bi || s.id === beforeH.stops[i].id), t4.stops[bi].placeId);
+await sayGreg("Replace the airport pickup.");
+const tPick = await T();
+const said = await store(() => window.__tripStore.getState().assistant.greg?.say ?? "");
+check("H: the fixed pickup is not replaced (Greg says why)", tPick.stops[0].placeId === t4.stops[0].placeId && /fixed|required/i.test(said), said);
+await store(() => window.__tripStore.getState().closeAssistant());
 
 // ——— E · sidebar collapse ———
 await store(() => window.__tripStore.getState().selectStop(null));

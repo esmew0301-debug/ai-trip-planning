@@ -4,7 +4,6 @@
  * real planning API handler (offline planner), so the context each request carries is the real one.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { POST } from "@/app/api/planning/route";
 import { destinationOutsideArea } from "@/services/planning/service-area";
 import { byRecent, sessionSummary, sessionTitle, upsertSession, validSessions, type TripSession } from "@/features/sessions/trip-sessions";
 import type { Trip } from "@/types/trip";
@@ -12,18 +11,31 @@ import type { Trip } from "@/types/trip";
 const calls: { input: string; context: unknown }[] = [];
 let gate: Promise<void> | null = null;
 
+// What the planner itself receives (input + the memory it may build on), recorded on the server side.
+vi.mock("@/services/planning/plan-request", async (orig) => {
+  const real = await orig<typeof import("@/services/planning/plan-request")>();
+  return {
+    ...real,
+    planFromText: vi.fn(async (input: string, prev?: unknown, placeIds?: string[]) => {
+      calls.push({ input, context: prev });
+      return real.planFromText(input, prev as never, placeIds);
+    }),
+  };
+});
+
 vi.mock("@/services/client", async (orig) => {
   const real = await orig<typeof import("@/services/client")>();
+  const { POST: GREG } = await import("@/app/api/greg/route");
   return {
     ...real,
     requestRoute: vi.fn(() => new Promise(() => {})),
     fetchCatalogPhotos: vi.fn(async () => []),
-    requestTrip: vi.fn(async (input: string, signal?: AbortSignal, opts: Record<string, unknown> = {}) => {
-      calls.push({ input, context: opts.context });
+    // Greg through the real API handler (offline interpreter + planner).
+    requestGreg: vi.fn(async (req: unknown) => {
       if (gate) await gate;
-      const res = await POST(new Request("http://test/api/planning", { method: "POST", body: JSON.stringify({ action: "generate", input, ...opts }) }));
+      const res = await GREG(new Request("http://test/api/greg", { method: "POST", body: JSON.stringify(req) }));
       const json = await res.json();
-      return json.ok ? { ok: true, proposal: json.proposal, provider: json.provider } : { ok: false, error: json.error, suggestions: json.suggestions };
+      return json.ok ? { ok: true, turn: json.turn, interpreter: json.provider.interpreter } : { ok: false, error: json.error };
     }),
   };
 });
@@ -104,7 +116,7 @@ describe("Test A · two independent trips", () => {
     // Chicago: plainly out of area — no San Diego itinerary, no inherited constraints.
     await ask("Plan a weekend in Chicago");
     expect(st().trip.stops).toEqual([]);
-    expect(st().assistant.message).toMatch(/San Diego only/);
+    expect(st().assistant.greg?.say).toMatch(/San Diego only/);
     expect(calls.at(-1)!.context).toBeUndefined();
 
     // A real second trip: only what was asked, no airport pickup, no seafood, no budget.

@@ -53,7 +53,7 @@ export function matchesInterest(place: Place, interest: Interest): boolean {
 
 /** Category words used when the user refers to an existing stop ("the restaurant"). */
 export const CATEGORY_REFS: { words: string[]; test: (p: Place) => boolean; label: string }[] = [
-  { words: ["restaurant", "dinner", "lunch", "food", "italian", "meal", "eat"], test: (p) => p.category === "italian" || p.category === "restaurant", label: "restaurant" },
+  { words: ["restaurant", "dinner", "lunch", "brunch", "breakfast", "food", "italian", "meal", "eat"], test: (p) => p.category === "italian" || p.category === "restaurant", label: "restaurant" },
   { words: ["coffee", "cafe", "café", "coffee shop"], test: (p) => p.category === "coffee", label: "coffee shop" },
   { words: ["beach", "cove", "coast"], test: (p) => p.category === "beach", label: "beach" },
   { words: ["sunset", "sunset spot"], test: (p) => p.category === "sunset" || p.tags.includes("sunset"), label: "sunset spot" },

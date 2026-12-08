@@ -8,27 +8,29 @@ import { IconClose } from "../icons";
 import { TripHistoryList } from "../itinerary/TripHistory";
 
 /**
- * The AI orb's panel: one question, one field, one button. The assistant decides whether the
- * request plans a new trip, changes this one, answers a question or shows parking.
+ * Greg — the in-car assistant, opened by "Hey, Greg" (the orb). Voice is simulated in this
+ * prototype: the field takes what the driver would say; it is not a destination search. Greg
+ * answers in a line, asks at most one question (with one-tap options), and does the change.
+ * A speech-to-text engine would call `submitAssistant({ text })` with the transcript instead.
  */
 export function AssistantPrompt() {
   const assistant = useTripStore((s) => s.assistant);
-  const mode = useTripStore((s) => s.mode);
-  const provider = useTripStore((s) => s.provider);
+  const driving = useTripStore((s) => s.mode === "SIMULATED_NAVIGATION");
   const empty = useTripStore((s) => s.trip.stops.length === 0 && !s.draft);
   const hasHistory = useTripStore((s) => s.sessions.length > 0);
   const { setAssistantInput, submitAssistant, closeAssistant } = useTripStore.getState();
   const inputRef = useRef<HTMLTextAreaElement | HTMLInputElement>(null);
 
-  // The orb's panel is the one place to describe a trip — on the empty map too (there is no left panel then).
-  const visible = (mode === "PREFERENCE_INPUT" || mode === "PLANNING" || mode === "AI_REVISION") && assistant.phase !== "idle" && assistant.phase !== "proposal";
-  const processing = assistant.phase === "processing";
-  const failed = assistant.phase === "error" || assistant.phase === "unsupported";
-  const status: FieldStatus = processing ? "processing" : failed ? "error" : "idle";
+  const visible = assistant.phase !== "idle" && assistant.phase !== "proposal";
+  const working = assistant.phase === "processing";
+  const g = assistant.greg ?? {};
+  const failed = !!g.failed;
+  const status: FieldStatus = working ? "processing" : failed ? "error" : "idle";
+  const title = g.say ?? (empty ? "Where would you like to go?" : driving ? "I'm listening." : "What would you like to change?");
 
   useEffect(() => {
-    if (visible && !processing) setTimeout(() => inputRef.current?.focus(), 60);
-  }, [visible, processing]);
+    if (visible && !working) setTimeout(() => inputRef.current?.focus(), 60);
+  }, [visible, working]);
 
   useEffect(() => {
     if (!visible) return;
@@ -43,54 +45,79 @@ export function AssistantPrompt() {
     <AnimatePresence>
       {visible && (
         <motion.section
-          className="assistant glass-overlay"
+          className={`assistant greg glass-overlay ${driving ? "greg--driving" : ""}`}
           role="dialog"
-          aria-label="Assistant"
+          aria-label="Greg"
           initial={{ opacity: 0, y: -12, scale: 0.985 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -8, scale: 0.99 }}
-          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
         >
           <header className="assistant__head">
-            <h2 className="assistant__title">Where would you like to go?</h2>
-            <button className="icon-btn" aria-label="Close assistant" onClick={closeAssistant}>
+            <span className={`greg__wave ${working ? "is-working" : "is-listening"}`} aria-hidden>
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+            <div className="greg__heading">
+              <p className="greg__kicker">{working ? "Greg" : "Greg · listening"}</p>
+              <h2 className={`assistant__title ${failed ? "is-failed" : ""}`} aria-live="polite">
+                {working ? (g.progress ?? "Working on it…") : title}
+              </h2>
+            </div>
+            <button className="icon-btn" aria-label="Close Greg" onClick={closeAssistant}>
               <IconClose />
             </button>
           </header>
 
+          {g.heard && (working || g.options || failed) && <p className="greg__heard">“{g.heard}”</p>}
+          {!working && g.details && g.details.length > 0 && (
+            <ul className="greg__details">
+              {g.details.slice(0, driving ? 1 : 3).map((d) => (
+                <li key={d}>{d}</li>
+              ))}
+            </ul>
+          )}
+
+          {!working && g.options && g.options.length > 0 && (
+            <div className="greg__options" role="group" aria-label="Suggested answers">
+              {g.options.slice(0, driving ? 3 : 5).map((o) => (
+                <button key={o.label} className="greg__option" onClick={() => void submitAssistant({ text: o.reply })}>
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="assistant__row">
             <GlassInput
               ref={inputRef}
-              value={assistant.input}
+              value={working ? "" : assistant.input}
               onChange={setAssistantInput}
               onSubmit={() => void submitAssistant()}
               status={status}
-              disabled={processing}
-              ariaLabel="Tell me your plan"
-              placeholder="Tell me your plan..."
+              disabled={working}
+              ariaLabel="What you'd say to Greg"
+              placeholder={empty ? "Tell me your plan..." : "Say it to Greg..."}
               radius={12}
               className="assistant__field"
             />
-            <GlassButton onClick={() => void submitAssistant()} disabled={processing || !assistant.input.trim()}>
-              {empty ? "Plan Trip" : "Update Trip"}
+            <GlassButton onClick={() => void submitAssistant()} disabled={working || !assistant.input.trim()}>
+              Send
             </GlassButton>
           </div>
 
-          <div className="assistant__status" aria-live="polite">
-            {processing && <p className="assistant__working">Planning your trip...</p>}
-            {!processing && assistant.message && <p className={failed ? "assistant__error" : "assistant__note"}>{assistant.message}</p>}
-          </div>
           {/* A fresh trip: earlier trips are one tap away, never applied to this one by themselves. */}
-          {empty && hasHistory && !processing && (
+          {empty && hasHistory && !working && !driving && (
             <div className="assistant__recent">
               <h3 className="assistant__recent-title">Recent trips</h3>
               <TripHistoryList limit={3} />
             </div>
           )}
-          {/* Truthfulness: say plainly that no language model is connected (small, not a feature). */}
-          <p className="assistant__source" title={provider?.label ?? "Rule-based planner (no language model)"}>
-            Demo planner · no AI model connected
-          </p>
+          {/* Truthfulness: no microphone and no language model in this prototype. */}
+          <p className="assistant__source">Simulated voice — type what you&apos;d say · Demo interpreter, no AI model connected</p>
         </motion.section>
       )}
     </AnimatePresence>

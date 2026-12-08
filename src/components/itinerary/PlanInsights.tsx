@@ -45,24 +45,21 @@ export function PlanStatus({ trip, check, editing }: { trip: Trip; check: PlanCh
       case "keep":
         setKept((k) => [...k, issueKey(i)]);
         break;
+      // Fixes go through Greg, like every other change (applied with Undo).
       case "replace":
-        if (stop) a.openPicker({ kind: "replace", stopId: stop.id });
+        if (stop) void a.submitAssistant({ text: `Replace ${name}` });
         break;
       case "move":
+        if (stop) void a.submitAssistant({ text: `Move ${name} first` });
+        break;
       case "more_time":
-        if (stop) {
-          a.startEditing();
-          a.selectStop(stop.id);
-        }
+        if (stop) void a.submitAssistant({ text: `Spend 15 more minutes at ${name}` });
         break;
       case "remove_other":
-        a.startEditing();
+        void a.submitAssistant({ text: "Shorten the trip" });
         break;
       case "cheaper":
-        // Goes through the normal AI proposal flow: nothing changes until the user saves.
-        a.openAssistant("revise");
-        a.setAssistantInput(stop ? `Find something cheaper instead of ${name}` : "Make the plan cheaper");
-        void a.submitAssistant();
+        void a.submitAssistant({ text: stop ? `Find something cheaper instead of ${name}` : "Make the plan cheaper" });
         break;
       case "booking_link":
         break;

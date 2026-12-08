@@ -65,7 +65,7 @@ await shot("1-home");
 await page.click(".ai-orb");
 await page.waitForSelector(".assistant input");
 await page.locator(".assistant input").pressSequentially("Coffee, Balboa Park, a beach walk and seafood dinner.", { delay: 5 });
-await page.locator(".assistant").getByRole("button", { name: "Plan Trip" }).click();
+await page.locator(".assistant").getByRole("button", { name: "Send" }).click();
 await page.waitForSelector(".trip-panel .stop-card", { timeout: 60000 });
 await page.waitForTimeout(3000);
 const stops = await page.locator(".trip-panel .stop-card").count();
@@ -83,6 +83,19 @@ await shot("3-details");
 await page.keyboard.press("Escape");
 await page.waitForTimeout(600);
 
+// Greg changes the trip (no manual editing controls exist).
+const rowsBefore = await page.locator(".trip-panel .stop-card:not(.stop-card--home)").count();
+await page.click(".ai-orb");
+await page.locator(".greg .assistant__row input").fill("Skip the coffee stop.");
+await page.locator(".greg").getByRole("button", { name: "Send" }).click();
+await page.waitForFunction((n) => document.querySelectorAll(".trip-panel .stop-card:not(.stop-card--home)").length === n - 1, rowsBefore, { timeout: 30000 }).catch(() => {});
+await page.locator(".toast").getByRole("button", { name: /Undo/ }).waitFor({ timeout: 30000 }).catch(() => {});
+const rowsAfter = await page.locator(".trip-panel .stop-card:not(.stop-card--home)").count();
+check("Greg: “Skip the coffee stop.” removes it (with Undo)", rowsAfter === rowsBefore - 1 && (await page.locator(".toast").getByRole("button", { name: /Undo/ }).count()) === 1, `${rowsBefore} → ${rowsAfter}`);
+check("no manual editing controls (Edit Trip, drag, Replace)", (await page.locator(".stop-card__grip, .tp-add").count()) === 0 && !/Edit Trip/.test(await page.locator(".trip-panel").innerText()));
+await page.waitForTimeout(2000);
+await shot("3b-greg-edit");
+
 await page.locator(".tp-collapse").click();
 await page.waitForSelector(".trip-rail");
 check("panel collapses to the rail", await page.locator(".trip-rail").isVisible(), `${(await page.locator(".trip-rail__name").allInnerTexts()).join(", ")}`);
@@ -96,6 +109,8 @@ await page.waitForSelector(".nav-eta", { timeout: 20000 });
 await page.locator(".nav-controls").getByRole("button", { name: "Start" }).click();
 await page.waitForTimeout(3000);
 check("Start Route → simulated navigation runs", await page.locator(".nav-eta").isVisible());
+const rail = await page.evaluate(() => { const r = document.querySelector(".nav-rail"); return r ? { text: r.innerText.trim(), icons: r.querySelectorAll(".nav-rail__col .nav-rail__icon").length, arrow: r.querySelectorAll(".nav-rail__arrow").length } : null; });
+check("driving: icon-only route rail with the blue active arrow", !!rail && rail.text === "" && rail.icons >= 2 && rail.arrow === 1, JSON.stringify(rail));
 await shot("5-navigating");
 
 check("no page errors", errors.length === 0, errors.join(" | ").slice(0, 300));

@@ -9,6 +9,7 @@ import {
   TripRevisionSchema,
 } from "@/lib/validation/schemas";
 import type { GoogleBlocker } from "@/services/google/errors";
+import { GregTurnSchema, type GregRequest, type GregTurn } from "@/services/greg/schema";
 import type { TripContext } from "@/types/constraints";
 import type { Place } from "@/types/place";
 import type { PlaceCandidate, TripProposal, TripRevision } from "@/types/planning";
@@ -100,4 +101,13 @@ export async function requestRoute(placeIds: string[], opts: { simulateFailure?:
   const { res, json } = await post("/api/routing", { placeIds, simulateFailure: opts.simulateFailure }, opts.signal);
   if (!res.ok) throw json.blocker ? new BlockedError(json.blocker) : new Error(json.error ?? `Routing failed (${res.status})`);
   return RouteResultSchema.parse(json) as RouteResult;
+}
+
+export type GregResult = { ok: true; turn: GregTurn; interpreter: string } | { ok: false; error: string; blocker?: GoogleBlocker };
+
+/** Greg: one utterance → a validated turn (reply + structured actions). The browser executes the actions. */
+export async function requestGreg(req: GregRequest, signal?: AbortSignal): Promise<GregResult> {
+  const { json } = await post("/api/greg", req, signal);
+  if (!json.ok) return { ok: false, error: json.error ?? "Greg couldn't finish that.", blocker: json.blocker };
+  return { ok: true, turn: GregTurnSchema.parse(json.turn), interpreter: String(json.provider?.interpreter ?? "") };
 }

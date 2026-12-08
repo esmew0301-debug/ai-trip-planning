@@ -54,7 +54,7 @@ await page.waitForSelector(".assistant input");
 await shot(page, "02-modal-empty");
 await page.locator(".assistant input").pressSequentially("Coffee, Balboa Park, a beach walk and seafood dinner.", { delay: 6 });
 await shot(page, "03-modal-typed");
-await page.locator(".assistant").getByRole("button", { name: "Plan Trip" }).click();
+await page.locator(".assistant").getByRole("button", { name: "Send" }).click();
 await page.waitForTimeout(250);
 await shot(page, "04-generating");
 await shot(page, "04b-orb-processing", ".ai-orb");
@@ -68,7 +68,7 @@ await page.click(".ai-orb");
 await page.waitForSelector(".assistant input");
 await shot(page, "06-modal-recent");
 await shot(page, "06b-modal-crop", ".assistant");
-await page.getByRole("button", { name: "Close assistant" }).click();
+await page.getByRole("button", { name: "Close Greg" }).click();
 // the design itinerary, collapsed
 await page.evaluate(() => {
   window.__tripStore.getState().loadDesignExample();
@@ -128,7 +128,7 @@ for (const [w, h] of [
   await p.click(".ai-orb");
   await p.waitForSelector(".assistant input");
   await shot(p, `n${w}-modal`);
-  await p.getByRole("button", { name: "Close assistant" }).click();
+  await p.getByRole("button", { name: "Close Greg" }).click();
   await p.evaluate(() => {
     window.__tripStore.getState().loadDesignExample();
     window.__tripStore.getState().closePanel();

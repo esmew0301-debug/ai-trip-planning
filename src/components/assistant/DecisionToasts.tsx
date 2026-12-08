@@ -80,7 +80,7 @@ export function ConfirmationToast() {
   const trip = useTripStore((s) => s.trip);
   const routes = useTripStore((s) => s.routes);
   const confirmError = useTripStore((s) => s.confirmError);
-  const { confirmRoute, setMode, startEditing, openAssistant, retryRoute } = useTripStore.getState();
+  const { confirmRoute, setMode, openAssistant, retryRoute } = useTripStore.getState();
   const visible = mode === "ROUTE_CONFIRMATION";
   const schedule = scheduleFor({ routes }, trip);
   const entry = routes[routeSignature(trip)];
@@ -125,17 +125,14 @@ export function ConfirmationToast() {
             </p>
           )}
           <div className="decision__actions">
-            <button className="text-btn" onClick={() => openAssistant("revise")}>
-              Request Changes
-            </button>
             <button
               className="text-btn"
               onClick={() => {
                 setMode("ITINERARY_REVIEW");
-                startEditing();
+                openAssistant("revise");
               }}
             >
-              Continue Editing
+              Ask Greg
             </button>
             <GlassButton ref={confirmRef} size="sm" onClick={confirmRoute} disabled={entry?.status === "loading"}>
               {entry?.status === "loading" ? "Routing…" : trip.mode === "scenic" ? "Start Drive" : "Start Route"}
