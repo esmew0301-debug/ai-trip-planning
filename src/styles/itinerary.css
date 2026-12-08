@@ -1374,12 +1374,30 @@
   overflow: hidden;
 }
 /* Recommendation reason: muted amber, one or two lines, under the schedule line. */
+/* Why this stop: one compact row of icon + 1–2 word tags in the muted amber, no pill backgrounds. */
 .stop-card__why {
-  margin: 0.4rem 0 0;
-  font-size: 1.45rem;
-  line-height: 1.35;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.4rem;
+  line-height: 1.3;
   color: #c9a467;
-  overflow-wrap: anywhere;
+}
+.stop-card__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+}
+.stop-card__tag svg {
+  flex: none;
+}
+/* Not confirmed (reported, demo, estimate, unknown): dimmer, and the label itself says so. */
+.stop-card__tag.is-unsure {
+  color: rgba(201, 164, 103, 0.72);
 }
 .stop-card__when {
   margin: 0.3rem 0 0;

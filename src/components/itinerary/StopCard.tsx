@@ -9,7 +9,23 @@ import { useTripStore } from "@/store/trip-store";
 import type { Place } from "@/types/place";
 import type { TripStop } from "@/types/trip";
 import { PhotoTile, usePhotos } from "../places/PlacePhoto";
-import { CategoryIcon, IconLock, IconParking } from "../icons";
+import { reasonTags, type ReasonIcon } from "@/features/trip-editing/reason-tags";
+import { CategoryIcon, IconAccessible, IconCar, IconCheck, IconClock, IconLeaf, IconLock, IconMountain, IconParking, IconPaw, IconPeople, IconSeat, IconStar, IconWalk, IconWallet } from "../icons";
+
+const REASON_ICON: Record<ReasonIcon, (p: { size?: number }) => React.ReactNode> = {
+  paw: IconPaw,
+  access: IconAccessible,
+  walk: IconWalk,
+  people: IconPeople,
+  car: IconCar,
+  wallet: IconWallet,
+  mountain: IconMountain,
+  leaf: IconLeaf,
+  seat: IconSeat,
+  clock: IconClock,
+  star: IconStar,
+  check: IconCheck,
+};
 
 const CATEGORY: Record<string, string> = {
   coffee: "Coffee",
@@ -63,6 +79,8 @@ export function StopRow(props: Props) {
   const toggleParking = useTripStore((s) => s.toggleParking);
   const parkingPlaceId = useTripStore((s) => s.parkingPlaceId);
   const removeParking = useTripStore((s) => s.removeParking);
+  const tripContext = useTripStore((s) => s.tripContext);
+  const preferences = useTripStore((s) => s.preferences);
 
   useEffect(() => {
     if (selected) rowRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -86,6 +104,8 @@ export function StopRow(props: Props) {
       </span>,
     );
   // Opening hours get their own line (never squeezed into the price · rating line).
+  // Why this stop, at a glance: ≤3 icon + short-label tags picked from the request (full reason in Details).
+  const tags = reasonTags({ place, stop, context: tripContext, preferences, legSeconds: schedule?.legSeconds });
   const hours = hoursText(place) ?? (live && place.detailsLoaded ? "Hours unavailable" : undefined);
 
   return (
@@ -131,7 +151,19 @@ export function StopRow(props: Props) {
               <span className="stop-card__time">{stop.plannedDurationMinutes} min</span>
             </p>
             {/* Why this place, for this request — always visible, right under the schedule line. */}
-            {stop.reason && !req && <p className="stop-card__why">{stop.reason}</p>}
+            {tags.length > 0 && (
+              <ul className="stop-card__why" aria-label="Why this stop">
+                {tags.map((t) => {
+                  const Icon = REASON_ICON[t.icon];
+                  return (
+                    <li key={t.icon} className={`stop-card__tag ${t.unsure ? "is-unsure" : ""}`} title={t.title} aria-label={t.title}>
+                      <Icon size={t.icon === "car" ? 19 : 15} />
+                      <span>{t.label}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
             {req && (
               <p className={`stop-card__req ${req.scheduledMinutes === undefined ? "is-missing" : ""}`}>
                 {req.locked && <IconLock size={13} />}

@@ -53,7 +53,8 @@ const state = () =>
 const ui = () =>
   page.evaluate(() => ({
     names: [...document.querySelectorAll(".trip-panel .stop-card:not(.stop-card--home) .stop-card__name")].map((e) => e.textContent),
-    whys: [...document.querySelectorAll(".trip-panel .stop-card__why")].map((e) => e.textContent),
+    whys: [...document.querySelectorAll(".trip-panel .stop-card__why")].map((e) => [...e.querySelectorAll(".stop-card__tag")].map((t) => t.textContent).join(" / ")),
+    fulls: window.__tripStore.getState().trip.stops.map((x) => x.reason ?? ""),
     pins: document.querySelectorAll(".mk-pin").length,
     overlay: !!document.querySelector(".greg"),
     toast: document.querySelector(".toast")?.textContent ?? "",
@@ -134,7 +135,8 @@ await say("Find a different brunch restaurant.");
 S = await state();
 U = await ui();
 check("F: “Find a different brunch restaurant” — no question, still dog-friendly, still brunch", S.greg.options === undefined && S.ids[1] !== brunchBefore && DOG_BRUNCH.includes(S.ids[1]) && S.roles[1] === "Brunch", `${U.names.join(" → ")}`);
-check("F: the new stop's amber reason is updated and about the dog", /dog|patio/i.test(U.whys[1] ?? "") && U.whys[1] !== "", U.whys[1]);
+check("F: the new stop's amber tags are updated and about the dog", /dog|off-leash/i.test(U.whys[1] ?? ""), U.whys[1]);
+check("F: the full reason (Details) explains the fit", /dog|patio/i.test(U.fulls?.[1] ?? ""), U.fulls?.[1]);
 check("F: markers and route follow (no stale marker)", U.pins === 2 && S.route?.status === "ready" && S.route.legs === 3);
 await shot("2-different-brunch.png");
 
@@ -159,7 +161,7 @@ await say("Replace Ocean Beach Pier with a dog-friendly beach.");
 S = await state();
 U = await ui();
 check("A: “Replace Ocean Beach Pier with a dog-friendly beach.” → a dog-friendly beach, no manual step", DOG_BEACHES.includes(S.ids[0]) && S.greg.options === undefined, U.names.join(" → "));
-check("A: route recalculated, map updated, reason explains the fit", S.route?.status === "ready" && U.pins === 1 && /dog|leash/i.test(U.whys[0] ?? ""), U.whys[0]);
+check("A: route recalculated, map updated, reason explains the fit", S.route?.status === "ready" && U.pins === 1 && /dog|leash/i.test(U.whys[0] ?? "") && /dog|leash/i.test(U.fulls?.[0] ?? ""), `${U.whys[0]} · ${U.fulls?.[0]}`);
 check("A: the dog is remembered for this trip", S.ctxDog);
 await shot("3-direct-replacement.png");
 
