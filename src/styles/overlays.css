@@ -911,46 +911,53 @@
 
 /* ————————————————————————————— Navigation HUD ————————————————————————————— */
 .nav-turn {
+  /* Tesla-style maneuver card: solid navigation blue, white type — high contrast, not a black slab.
+   * Sits right of the icon-only route rail; moves over when the rail is expanded. */
   position: absolute;
-  left: 23.3rem;
-  top: 6.8rem;
-  width: 40rem;
-  min-height: 14rem;
+  left: 13rem;
+  top: 7.5rem;
+  width: 38rem;
+  min-height: 11.6rem;
   display: flex;
   align-items: center;
-  gap: 3rem;
-  padding: 1.6rem 3rem 1.6rem 4.4rem;
+  gap: 2.4rem;
+  padding: 1.6rem 2.6rem 1.6rem 2.6rem;
   border-radius: var(--hmi-radius-large);
-  background: var(--hmi-surface-primary);
-  border: 0.1rem solid var(--hmi-border-subtle);
-  box-shadow: var(--hmi-shadow-large);
+  background: var(--hmi-accent-pressed);
+  color: var(--hmi-text-on-accent);
+  box-shadow: 0 0.4rem 1.6rem rgba(0, 0, 0, 0.35);
   font-variant-numeric: tabular-nums;
   z-index: 20;
+  transition: left var(--dur-base) var(--ease-out);
+}
+.nav-rail--open ~ .nav-turn {
+  left: 35rem;
 }
 .nav-turn__icon {
-  width: 6.4rem;
-  height: 6.4rem;
+  width: 5.6rem;
+  height: 5.6rem;
   flex: none;
+  color: var(--hmi-text-on-accent);
 }
 .nav-turn p {
   margin: 0;
 }
 .nav-turn__dist {
-  font: var(--hmi-weight-semibold) 3.4rem/1.1 var(--font-ui);
+  font: var(--hmi-weight-semibold) 3.2rem/1.1 var(--font-ui);
   letter-spacing: var(--hmi-tracking-tight);
 }
 .nav-turn__road {
-  font: var(--hmi-weight-medium) 2.6rem/1.2 var(--font-ui);
-  color: var(--hmi-text-primary);
-  margin-top: 0.6rem !important;
-  max-width: 24rem;
+  font: var(--hmi-weight-medium) 2.4rem/1.2 var(--font-ui);
+  color: var(--hmi-text-on-accent);
+  margin-top: 0.4rem !important;
+  max-width: 25rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .nav-turn__road.is-long {
   /* Long street names: smaller, up to two lines instead of an ellipsis after a few letters. */
-  font-size: 2.2rem;
+  font-size: 2rem;
   line-height: 1.2;
   white-space: normal;
   display: -webkit-box;
@@ -959,9 +966,9 @@
 }
 .nav-turn__instr {
   font-size: var(--hmi-secondary);
-  color: var(--hmi-text-secondary);
+  color: rgba(255, 255, 255, 0.86);
   margin-top: 0.4rem !important;
-  max-width: 23rem;
+  max-width: 25rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

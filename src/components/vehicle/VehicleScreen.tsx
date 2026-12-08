@@ -11,6 +11,7 @@ import { PlacePicker } from "../itinerary/PlacePicker";
 import { TripPanel } from "../itinerary/TripPanel";
 import { TripRail } from "../itinerary/TripRail";
 import { NavHud } from "../navigation/NavHud";
+import { NavRail } from "../navigation/NavRail";
 import { ParkingPanel } from "../planning/ParkingPanel";
 import { PlaceDetailCard } from "../planning/PlaceDetailCard";
 import { Dock } from "./Dock";
@@ -69,7 +70,7 @@ export function VehicleScreen() {
         <Dock covered={panel} onRecenter={requestFit} />
         {hydrated && (
           <>
-            {empty ? null : panel ? <TripPanel /> : <TripRail />}
+            {navigating ? <NavRail /> : empty ? null : panel ? <TripPanel /> : <TripRail />}
             {picker && <PlacePicker />}
             <PlaceDetailCard />
             <ParkingPanel />
