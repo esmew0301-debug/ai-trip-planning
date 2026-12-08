@@ -1,0 +1,181 @@
+/*
+ * Automotive HMI design tokens — the single source of truth for type, colour, spacing, radii,
+ * materials, borders and motion. Documented in docs/design-tokens.md.
+ *
+ * Unit system: the vehicle screen is drawn on a 1632 × 940 design canvas and html font-size scales
+ * so that 1rem = 10 design px. Write 18px as 1.8rem.
+ *
+ * Rules
+ *   · Neutral graphite dominates. Blue (--hmi-accent-primary) is the one interaction / AI accent.
+ *   · Red only for destructive actions and true faults; green only for verified positive status;
+ *     amber only for warnings and "changed" states. Cyan-blue only for the route.
+ *   · Inter only. Weights 400 / 500 / 600. No italics, no uppercase headings, tabular numerals for data.
+ *   · Flat charcoal surfaces everywhere: no blur, no gradients, no glow, no inner shadows. Floating
+ *     layers get a 1 px neutral border and at most one soft shadow.
+ *
+ * The legacy names at the bottom (--text-primary, --accent-route, …) are aliases of the HMI tokens
+ * so older selectors resolve to the same system. Do not give them their own values.
+ */
+:root {
+  /* ——— surfaces ——— */
+  --hmi-bg-primary: #0b0b0d;
+  --hmi-bg-secondary: #111113; /* input wells / insets inside a panel */
+  --hmi-panel: #171719; /* every floating panel, overlay and dialog */
+  --hmi-surface-primary: #1c1c1f;
+  --hmi-surface-elevated: #222225; /* secondary surface: inputs, secondary buttons */
+  --hmi-surface-selected: #2b2b2f; /* elevated / selected row */
+
+  /* ——— borders ——— */
+  --hmi-border-subtle: #2e2e33;
+  --hmi-border-strong: #45454b;
+  --hmi-divider: rgba(255, 255, 255, 0.08);
+  --hmi-panel-border: rgba(255, 255, 255, 0.08);
+
+  /* ——— text ——— */
+  --hmi-text-primary: #f5f5f5;
+  --hmi-text-secondary: #a5a5aa;
+  --hmi-text-muted: #808086; /* #75757b nudged to keep 4.5:1 on the panel */
+  --hmi-text-on-accent: #ffffff;
+
+  /* ——— accent & route ——— */
+  --hmi-accent-primary: #3e6ae1;
+  --hmi-accent-hover: #4b76e8;
+  --hmi-accent-pressed: #3459c4;
+  --hmi-accent-text: #8fb0ff; /* blue for text/links on dark surfaces (AA on --hmi-surface-*) */
+  --hmi-accent-soft: rgba(62, 106, 225, 0.18);
+  --hmi-route-primary: #00b8f5;
+  --hmi-route-casing: #06344d;
+  --hmi-route-travelled: #c9ccd1;
+
+  /* ——— semantic ——— */
+  --hmi-danger: #e82127;
+  --hmi-danger-text: #ff7b7f; /* danger label on dark surfaces */
+  --hmi-success: #4a9b75;
+  --hmi-success-text: #7cc4a1;
+  --hmi-warning: #d59b48;
+  --hmi-warning-text: #e8b872;
+  --hmi-warning-soft: rgba(213, 155, 72, 0.16);
+  --hmi-pin: #e82127; /* map destination pins — the conventional nav pin colour, map only */
+
+  /* ——— result lists (search / suggestions) ——— */
+  --hmi-list-bg: #1c1c1f;
+  --hmi-list-text: #f5f5f5;
+  --hmi-list-text-secondary: #a5a5aa;
+  --hmi-list-separator: rgba(255, 255, 255, 0.08);
+
+  /* ——— former glass tokens: now flat charcoal (no blur, no sheen) ——— */
+  --hmi-glass-panel: var(--hmi-panel);
+  --hmi-glass-card: var(--hmi-panel);
+  --hmi-glass-border: var(--hmi-panel-border);
+  --hmi-glass-highlight: transparent;
+
+  /* ——— typography ——— */
+  --hmi-font: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  --hmi-weight-regular: 400;
+  --hmi-weight-medium: 500;
+  --hmi-weight-semibold: 600;
+  --hmi-tracking-tight: -0.01em;
+  --hmi-tracking-normal: 0;
+
+  --hmi-title: 3rem; /* 30 · 600 / 1.2  — panel title */
+  --hmi-destination: 2.6rem; /* 26 · 600 / 1.25 — destination heading */
+  --hmi-card-heading-expanded: 2.3rem; /* 23 · 500 / 1.3 */
+  --hmi-card-heading: 2.1rem; /* 21 · 500 / 1.3  — collapsed card name */
+  --hmi-time: 2rem; /* 20 · 500 / 1.3  — arrival / duration */
+  --hmi-body: 1.8rem; /* 18 · 400 / 1.45 */
+  --hmi-secondary: 1.6rem; /* 16 · 400 / 1.45 */
+  --hmi-button: 1.7rem; /* 17 · 500 / 1.2 */
+  --hmi-status: 1.7rem; /* 16–18 · 500 — vehicle status */
+  --hmi-caption: 1.3rem; /* photo credits & legal attribution only */
+
+  --hmi-lh-title: 1.2;
+  --hmi-lh-heading: 1.3;
+  --hmi-lh-body: 1.45;
+  --hmi-lh-button: 1.2;
+
+  /* ——— spacing (4-px base) ——— */
+  --hmi-space-1: 0.4rem;
+  --hmi-space-2: 0.8rem;
+  --hmi-space-3: 1.2rem;
+  --hmi-space-4: 1.6rem;
+  --hmi-space-5: 2rem;
+  --hmi-space-6: 2.4rem;
+  --hmi-space-8: 3.2rem;
+
+  /* ——— radii ——— */
+  --hmi-radius-small: 0.8rem;
+  --hmi-radius-medium: 1.2rem;
+  --hmi-radius-large: 1.8rem;
+  --hmi-radius-panel: 2.4rem;
+  --hmi-radius-pill: 99rem;
+
+  /* ——— controls ——— */
+  --hmi-control-height: 4.4rem; /* touch target for in-panel buttons */
+  --hmi-control-height-sm: 3.8rem;
+
+  /* ——— depth ——— */
+  /* one soft shadow per floating layer, only to lift it off the map; never stacked */
+  --hmi-shadow-small: 0 0.1rem 0.3rem rgba(0, 0, 0, 0.3);
+  --hmi-shadow-medium: 0 0.6rem 1.6rem rgba(0, 0, 0, 0.35);
+  --hmi-shadow-large: 0 0.8rem 2.4rem rgba(0, 0, 0, 0.4);
+
+  /* ——— motion ——— */
+  --hmi-dur-fast: 140ms;
+  --hmi-dur-base: 240ms;
+  --hmi-dur-slow: 420ms;
+  --hmi-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --hmi-ease-inout: cubic-bezier(0.65, 0, 0.35, 1);
+  --hmi-ease-press: cubic-bezier(0.3, 0, 0.2, 1);
+
+  /* ————————————————— aliases (legacy names → HMI tokens; no independent values) ————————————————— */
+  --vehicle-bg: #000;
+  --map-bg: var(--hmi-bg-primary);
+  --accent-route: var(--hmi-route-primary);
+  --accent-chip: var(--hmi-surface-elevated);
+  --accent-action: var(--hmi-accent-primary);
+  --accent-select: var(--hmi-accent-primary);
+  --pin-red: var(--hmi-pin);
+  --origin-blue: var(--hmi-accent-primary);
+  --c-orange: var(--hmi-warning);
+
+  --text-primary: var(--hmi-text-primary);
+  --text-secondary: var(--hmi-text-secondary);
+  --text-tertiary: var(--hmi-text-muted);
+  --text-open: var(--hmi-success-text);
+  --text-info: var(--hmi-accent-text);
+  --text-danger: var(--hmi-danger-text);
+
+  --glass-panel-bg: var(--hmi-panel);
+  --glass-rail-bg: var(--hmi-panel);
+  --glass-card-bg: var(--hmi-surface-primary);
+  --glass-card-bg-selected: var(--hmi-surface-elevated);
+  --glass-list-bg: transparent;
+  --glass-overlay-bg: var(--hmi-panel);
+  --glass-dark-bg: var(--hmi-glass-card);
+  --glass-border: var(--hmi-glass-border);
+  --glass-border-strong: rgba(255, 255, 255, 0.14);
+
+  --shadow-shell: var(--hmi-shadow-large);
+  --shadow-overlay: var(--hmi-shadow-large);
+  --shadow-card: var(--hmi-shadow-small);
+
+  --radius-shell: var(--hmi-radius-panel); /* outer floating panels */
+  --radius-overlay: 2rem;
+  --radius-panel: var(--hmi-radius-large);
+  --radius-card: var(--hmi-radius-medium);
+  --radius-button: var(--hmi-radius-medium);
+  --radius-pill: var(--hmi-radius-pill);
+
+  --font-ui: var(--hmi-font);
+  --font-display: var(--hmi-font);
+  --fs-title: var(--hmi-title);
+  --fs-stop: var(--hmi-card-heading);
+  --fs-body: var(--hmi-body);
+
+  --dur-fast: var(--hmi-dur-fast);
+  --dur-base: var(--hmi-dur-base);
+  --dur-slow: var(--hmi-dur-slow);
+  --ease-out: var(--hmi-ease-out);
+  --ease-inout: var(--hmi-ease-inout);
+  --ease-press: var(--hmi-ease-press);
+}

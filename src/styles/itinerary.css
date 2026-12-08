@@ -1,0 +1,1613 @@
+/* ————————————————————————————— Timeline icon (graphite disc, light glyph) ————————————————————————————— */
+.tl-icon {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  background: var(--hmi-surface-selected);
+  color: #d4d4d8;
+  box-shadow: inset 0 0 0 0.1rem rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  transition: background-color var(--dur-base), color var(--dur-base);
+}
+.tl-icon svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+/* selected stop: solid accent, no ring glow, no scale jump */
+.tl-icon.is-selected {
+  background: var(--hmi-accent-primary);
+  color: var(--hmi-text-on-accent);
+  box-shadow: none;
+}
+.tl-icon--sm {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+.tl-icon--sm svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+/* ————————————————————————————— Compact rail ————————————————————————————— */
+/* A slim floating itinerary: avatar + time, stop icons with names, one action. No cards.
+ * Rows are 4 rem touch targets; names wrap to a second line rather than being cut off. */
+.trip-rail {
+  position: absolute;
+  left: 4.5rem;
+  top: 7.5rem;
+  width: 19rem;
+  max-height: 74rem;
+  border-radius: var(--hmi-radius-panel);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 1rem 1rem 1.2rem;
+  z-index: 10;
+  animation: fade-up var(--dur-slow) var(--ease-out);
+}
+.trip-rail__head {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 4.8rem;
+  border: 0;
+  background: none;
+  padding: 0.4rem 0.4rem 0.4rem 0.4rem;
+  color: inherit;
+  cursor: pointer;
+  border-radius: var(--hmi-radius-medium);
+  text-align: left;
+  transition: background-color var(--dur-fast);
+}
+.trip-rail__head:hover {
+  background: var(--hmi-surface-elevated);
+}
+.trip-rail__time {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.6rem;
+  font-weight: var(--hmi-weight-semibold);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.trip-rail__expand {
+  flex: none;
+  width: 1.8rem;
+  height: 1.8rem;
+  color: var(--text-secondary);
+}
+.trip-rail__timeline {
+  list-style: none;
+  margin: 0.6rem 0 0.8rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  position: relative;
+  overflow-y: auto;
+  min-height: 0;
+  scrollbar-width: none;
+}
+/* the connector: one thin neutral line through the icon centres */
+.trip-rail__timeline::before {
+  content: "";
+  position: absolute;
+  top: 2rem;
+  bottom: 2rem;
+  left: 1.85rem;
+  border-left: 0.1rem solid rgba(255, 255, 255, 0.14);
+}
+.trip-rail__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.trip-rail__stop {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 4rem;
+  padding: 0.4rem 0.6rem 0.4rem 0.6rem;
+  border: 0;
+  border-radius: var(--hmi-radius-small);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+.trip-rail__stop:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.04);
+}
+.trip-rail__stop.is-selected {
+  color: var(--text-primary);
+  background: var(--hmi-surface-elevated);
+}
+.trip-rail__stop .tl-icon {
+  flex: none;
+  cursor: inherit;
+}
+.trip-rail__name {
+  min-width: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tl-car {
+  position: absolute;
+  left: 1.2rem;
+  top: calc(100% - 0.7rem);
+  width: 0;
+  height: 0;
+  border-left: 0.7rem solid transparent;
+  border-right: 0.7rem solid transparent;
+  border-top: 1.2rem solid var(--hmi-accent-primary);
+  animation: car-pulse 1.4s ease-in-out infinite;
+  z-index: 2;
+}
+.trip-rail__go {
+  width: 100%;
+  min-height: 4.4rem;
+  font-size: var(--hmi-button);
+}
+
+/* ————————————————————————————— Avatar ————————————————————————————— */
+.avatar {
+  display: inline-block;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 0.1rem solid var(--hmi-border-strong);
+  flex: none;
+}
+.avatar svg,
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ————————————————————————————— Expanded trip panel ————————————————————————————— */
+.trip-panel {
+  position: absolute;
+  left: 4.4rem;
+  top: 8rem;
+  width: 49.3rem;
+  bottom: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  z-index: 12;
+  animation: fade-up var(--dur-slow) var(--ease-out);
+}
+.tp-head {
+  display: flex;
+  align-items: flex-start;
+  padding: 3.6rem 3.4rem 0 3rem;
+  gap: 1.6rem;
+}
+.tp-head .avatar {
+  margin-top: 0.8rem;
+}
+.tp-head__text {
+  flex: 1;
+}
+.tp-title {
+  margin: 0;
+  font-size: var(--hmi-title);
+  font-weight: var(--hmi-weight-semibold);
+  letter-spacing: var(--hmi-tracking-tight);
+  line-height: var(--hmi-lh-title);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+/* State label next to the title — sentence case, small, never louder than the title. */
+.tp-badge {
+  font-size: 1.4rem;
+  font-weight: var(--hmi-weight-medium);
+  line-height: 1;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--hmi-radius-small);
+  background: var(--hmi-surface-elevated);
+  border: 0.1rem solid var(--hmi-border-subtle);
+  color: var(--hmi-text-secondary);
+}
+/* AI proposal: blue is the AI colour */
+.tp-badge--ai {
+  background: var(--hmi-accent-soft);
+  border-color: rgba(62, 106, 225, 0.5);
+  color: var(--hmi-accent-text);
+}
+.tp-menu {
+  position: relative;
+}
+.tp-menu__btn svg {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+.tp-menu__list {
+  position: absolute;
+  right: 0;
+  top: 4rem;
+  width: 28rem;
+  padding: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  z-index: 30;
+}
+.tp-menu__list button {
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 1.1rem 1.2rem;
+  border-radius: var(--hmi-radius-small);
+  font-size: var(--hmi-button);
+  cursor: pointer;
+}
+.tp-menu__list button:hover:not(:disabled) {
+  background: var(--hmi-surface-elevated);
+}
+.tp-menu__list button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.tp-search {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem 6rem 0 10.9rem;
+  height: 4.6rem;
+  padding: 0 1.8rem;
+  border-radius: var(--hmi-radius-medium);
+  border: 0.1rem solid var(--hmi-border-subtle);
+  background: var(--hmi-bg-secondary);
+  color: var(--hmi-text-secondary);
+  font-size: var(--hmi-secondary);
+  cursor: text;
+  text-align: left;
+  transition: border-color var(--dur-base);
+}
+.tp-search:hover {
+  border-color: var(--hmi-border-strong);
+}
+.tp-search svg {
+  width: 1.9rem;
+  height: 1.9rem;
+  flex: none;
+}
+.tp-search span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tp-summary {
+  margin: 1.4rem 3rem 0 11.5rem;
+  font-size: var(--hmi-body);
+  color: var(--hmi-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.tp-summary strong {
+  font-weight: var(--hmi-weight-medium);
+  color: var(--hmi-text-primary);
+}
+.tp-summary__sub {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: var(--hmi-secondary);
+  color: var(--text-tertiary);
+}
+.tp-why {
+  align-self: flex-start;
+  margin: 0.6rem 0 0 11.1rem;
+  border: 0;
+  background: none;
+  padding: 0.2rem 0.4rem;
+  color: var(--hmi-accent-text);
+  font-size: var(--hmi-secondary);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
+}
+.tp-steps {
+  margin: 0.6rem 3rem 0 11.1rem;
+  padding: 1rem 1.4rem 1rem 2.8rem;
+  font-size: var(--hmi-secondary);
+  color: var(--text-secondary);
+  background: var(--hmi-bg-secondary);
+  border-radius: var(--hmi-radius-medium);
+}
+.tp-steps li + li {
+  margin-top: 0.4rem;
+}
+
+.tp-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: 1.6rem;
+  padding: 0 0 1.2rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+}
+.tp-list {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  /* The card column fills whatever width the sidebar has (right gutter kept), so a narrower
+     sidebar narrows the cards instead of scrolling them sideways. */
+  padding: 0 var(--tl-gutter) 0.6rem 0;
+  min-height: 100%;
+}
+/* ——— Timeline column ———
+ * One set of tokens positions the dotted line AND every icon (stops, Home, add-stop dots), so they
+ * share one horizontal centre whatever the card heights. Each row draws its own line segment; the
+ * first starts at its icon's centre and the last stops at its icon's centre (the final Home). */
+.tp-list {
+  --tl-col: 10.9rem; /* width of the timeline column */
+  --tl-gutter: 4.2rem; /* free space right of the cards (designed 49.3rem panel → 34.2rem cards) */
+  --tl-x: 6.05rem; /* centre of the line and every icon */
+  --tl-icon: 3rem;
+  --tl-icon-top: 1.6rem; /* icon top inside a row: its centre is level with the name's first line */
+  --tl-icon-mid: calc(var(--tl-icon-top) + var(--tl-icon) / 2);
+  --tl-line: 0.1rem;
+}
+.tp-list > li::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--tl-x) - var(--tl-line) / 2);
+  top: 0;
+  bottom: 0;
+  border-left: var(--tl-line) solid rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+  z-index: 0;
+}
+.tp-list > li:first-child::before {
+  top: var(--tl-icon-mid);
+}
+.tp-list > li:last-child::before {
+  bottom: auto;
+  height: var(--tl-icon-mid);
+}
+.tp-list > li:only-child::before {
+  display: none;
+}
+.tp-list > .tp-add:first-child::before {
+  top: 50%;
+}
+.tp-list > .tp-add:last-child::before {
+  height: 50%;
+}
+.tp-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--tl-col) minmax(0, 1fr);
+  align-items: start;
+  z-index: 1;
+}
+.tp-row__icon {
+  justify-self: start;
+  margin-top: var(--tl-icon-top);
+  margin-left: calc(var(--tl-x) - var(--tl-icon) / 2);
+  cursor: default;
+}
+.tp-row__icon:hover {
+  transform: none;
+}
+.tp-row.is-dragging .stop-card {
+  background: var(--hmi-surface-selected);
+  border-color: var(--hmi-accent-primary);
+}
+
+/* add-stop affordance between rows */
+.tp-add {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--tl-col) minmax(0, 1fr);
+  align-items: center;
+  height: 2.8rem;
+  z-index: 1;
+}
+.tp-add__dot {
+  position: relative;
+  z-index: 1;
+  justify-self: start;
+  margin-left: calc(var(--tl-x) - 0.5rem);
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: rgba(143, 176, 255, 0.35);
+  transition: transform var(--dur-base), background var(--dur-base);
+}
+.tp-add__btn {
+  justify-self: start;
+  margin-left: 2rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--hmi-accent-text);
+  font-size: var(--hmi-secondary);
+  font-weight: var(--hmi-weight-medium);
+  padding: 0.3rem 0.8rem;
+  border-radius: var(--hmi-radius-small);
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity var(--dur-base), background var(--dur-base);
+}
+.tp-add__btn svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.tp-add:hover .tp-add__btn,
+.tp-add__btn:focus-visible,
+.tp-add.is-active .tp-add__btn {
+  opacity: 1;
+  background: var(--hmi-accent-soft);
+}
+.tp-add:hover .tp-add__dot,
+.tp-add.is-active .tp-add__dot {
+  background: var(--hmi-accent-primary);
+  transform: scale(1.6);
+}
+.tp-empty {
+  margin: 2rem 3rem 0 12rem;
+  color: var(--text-secondary);
+  font-size: var(--hmi-body);
+}
+.tp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1.2rem;
+  padding: 1.2rem 3.4rem 2.6rem 10.9rem;
+}
+.tp-foot__status {
+  margin-right: auto;
+  font-size: var(--hmi-secondary);
+  color: var(--text-secondary);
+}
+.tp-go {
+  min-width: 10rem;
+}
+
+/* ————————————————————————————— Picker sheet ————————————————————————————— */
+.picker {
+  position: absolute;
+  left: 55.6rem;
+  top: 8rem;
+  width: 40rem;
+  height: 72rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  padding: 2.2rem 2.2rem 2rem;
+  z-index: 14;
+  animation: fade-up var(--dur-base) var(--ease-out);
+}
+.picker__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.picker__head h2 {
+  margin: 0;
+  font-size: var(--hmi-card-heading-expanded);
+  font-weight: var(--hmi-weight-semibold);
+  letter-spacing: var(--hmi-tracking-tight);
+}
+.picker__pos {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: var(--hmi-secondary);
+  color: var(--text-secondary);
+}
+.picker__pos strong {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+.glass-field__icon {
+  position: absolute;
+  left: 1.6rem;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  color: rgba(255, 255, 255, 0.7);
+  display: grid;
+}
+.glass-field__icon svg {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+.picker__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.filter-chip {
+  height: 3.6rem;
+  padding: 0 1.4rem;
+  border-radius: var(--hmi-radius-pill);
+  border: 0.1rem solid var(--hmi-border-subtle);
+  background: var(--hmi-surface-primary);
+  font-size: var(--hmi-secondary);
+  font-weight: var(--hmi-weight-medium);
+  cursor: pointer;
+}
+.filter-chip.is-on {
+  background: var(--hmi-accent-soft);
+  border-color: var(--hmi-accent-primary);
+  color: var(--hmi-text-primary);
+}
+/* Results: one unified list (navigation search style) — graphite rows, thin separators, chevrons. */
+.picker__note {
+  margin: 0;
+  font-size: 1.4rem;
+  color: var(--hmi-text-muted);
+}
+.picker__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--hmi-radius-medium);
+  background: var(--hmi-list-bg);
+}
+.picker__section {
+  margin: 0;
+  padding: 1.2rem 1.6rem 0.6rem;
+  font-size: 1.4rem;
+  font-weight: var(--hmi-weight-medium);
+  color: var(--hmi-text-muted);
+}
+.place-opt {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  min-height: 6.4rem;
+  text-align: left;
+  padding: 1rem 1.2rem 1rem 1.6rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--hmi-list-text);
+  cursor: pointer;
+  transition: background var(--dur-fast);
+}
+.place-opt + .place-opt {
+  box-shadow: inset 0 0.1rem 0 var(--hmi-list-separator);
+}
+.place-opt:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.place-opt.is-active {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0.3rem 0 0 var(--hmi-list-text);
+}
+.place-opt.is-active + .place-opt {
+  box-shadow: none;
+}
+.place-opt__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.place-opt__text strong {
+  font-size: var(--hmi-body);
+  font-weight: var(--hmi-weight-medium);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.place-opt__text span {
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-list-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.place-opt__chev {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  color: var(--hmi-list-text-secondary);
+  opacity: 0.7;
+}
+.picker__empty {
+  padding: 1.2rem 1.6rem;
+}
+.picker__empty {
+  color: var(--text-secondary);
+  font-size: var(--hmi-body);
+}
+.picker__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 4.4rem;
+  padding-top: 1.2rem;
+  border-top: 0.1rem solid var(--hmi-divider);
+}
+.picker__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: var(--hmi-secondary);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.picker__preview strong {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.picker__preview .is-cost {
+  color: var(--hmi-warning-text);
+}
+.picker__preview .is-save {
+  color: var(--text-open);
+}
+.picker__hint {
+  font-size: var(--hmi-secondary);
+  color: var(--text-secondary);
+}
+
+/* ————————————————————————————— Order dialog ————————————————————————————— */
+.order-dialog {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translateX(-50%);
+  width: 42rem;
+  padding: 2.4rem;
+  z-index: 50;
+}
+.order-dialog h3 {
+  margin: 0 0 1rem;
+  font-size: var(--hmi-time);
+  font-weight: var(--hmi-weight-semibold);
+}
+.order-dialog p {
+  margin: 0 0 1rem;
+  font-size: var(--hmi-body);
+}
+.order-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+  align-items: center;
+}
+.trip-panel .order-dialog {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+}
+
+/* ——— Empty planning panel (first use / new trip): prompt instead of stop cards ——— */
+.plan-panel {
+  padding-bottom: 2.4rem;
+}
+.plan-panel__lead {
+  margin: 0.8rem 0 0;
+  font-size: var(--hmi-body);
+  line-height: var(--hmi-lh-body);
+  color: var(--text-secondary);
+}
+.plan-panel__field {
+  margin: 3rem 3.4rem 0 3rem;
+}
+.plan-panel__field textarea {
+  font-size: var(--hmi-body);
+  line-height: var(--hmi-lh-body);
+}
+.plan-panel__status {
+  min-height: 2.4rem;
+  margin: 1rem 3.4rem 0 3rem;
+  font-size: var(--hmi-secondary);
+}
+.plan-panel__status p {
+  margin: 0;
+}
+.plan-panel__actions {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  margin: 0.6rem 3.4rem 0 3rem;
+}
+.plan-panel__examples {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  margin: 3rem 3.4rem 0 3rem;
+}
+.plan-panel__examples h2 {
+  margin: 0 0 0.2rem;
+  font-size: var(--hmi-secondary);
+  font-weight: var(--hmi-weight-medium);
+  color: var(--text-secondary);
+}
+.plan-panel__example {
+  white-space: normal;
+  line-height: 1.45;
+  padding: 1rem 1.4rem;
+}
+.plan-panel__example:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.plan-panel__resume {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: auto 3.4rem 0 3rem;
+  padding: 1.2rem 1.4rem;
+  border-radius: var(--hmi-radius-medium);
+}
+.plan-panel__resume div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.plan-panel__resume strong {
+  font-size: var(--hmi-body);
+  font-weight: var(--hmi-weight-medium);
+}
+.plan-panel__resume span {
+  font-size: var(--hmi-secondary);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plan-panel__foot {
+  margin: 1.6rem 3.4rem 0 3rem;
+  font-size: var(--hmi-secondary);
+  color: var(--text-tertiary);
+}
+.plan-panel__examples + .plan-panel__foot {
+  margin-top: auto; /* footer sits at the bottom when there's no saved trip */
+}
+.plan-panel__resume + .plan-panel__foot {
+  margin-top: 1.2rem;
+}
+.plan-panel__examples + .plan-panel__resume {
+  margin-top: auto;
+}
+
+/* ———————————————————————————————— plan check, memory & group (product intelligence) */
+.text-link {
+  border: 0;
+  background: none;
+  padding: 0.6rem 0.4rem;
+  min-height: 3.6rem;
+  font: inherit;
+  font-size: var(--hmi-secondary);
+  font-weight: var(--hmi-weight-medium);
+  color: var(--hmi-accent-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+.text-link:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.tp-check {
+  margin: 0.8rem 3rem 0 11.1rem;
+}
+.tp-check__line {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 0.4rem;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--hmi-radius-small);
+}
+.tp-check__spend {
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.tp-check__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-secondary);
+}
+.tp-check__dot {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--hmi-text-muted);
+}
+.tp-check--feasible .tp-check__dot {
+  background: var(--hmi-success);
+}
+.tp-check--warning .tp-check__dot {
+  background: var(--hmi-warning);
+}
+.tp-check--infeasible .tp-check__dot {
+  background: var(--hmi-danger);
+}
+.tp-check--infeasible .tp-check__status {
+  color: var(--hmi-danger-text);
+}
+.tp-check__body {
+  margin-top: 0.6rem;
+  padding: 1rem 1.4rem;
+  background: var(--hmi-bg-secondary);
+  border-radius: var(--hmi-radius-medium);
+  max-height: 26rem;
+  overflow-y: auto;
+  animation: fade-up var(--dur-base) var(--ease-out);
+}
+.tp-issues {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tp-issue {
+  padding: 0.6rem 0;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-secondary);
+}
+.tp-issue + .tp-issue {
+  border-top: 0.1rem solid var(--hmi-divider);
+}
+.tp-issue p {
+  margin: 0;
+}
+.tp-issue--warning p {
+  color: var(--hmi-warning-text);
+}
+.tp-issue--blocker p {
+  color: var(--hmi-danger-text);
+}
+.tp-issue__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.2rem;
+  margin-left: -0.4rem;
+}
+.tp-budget {
+  width: 100%;
+  margin-top: 0.8rem;
+  border-collapse: collapse;
+  font-size: var(--hmi-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.tp-budget th {
+  text-align: left;
+  font-weight: var(--hmi-weight-regular);
+  color: var(--hmi-text-secondary);
+  padding: 0.3rem 0;
+}
+.tp-budget td {
+  padding: 0.3rem 0 0.3rem 1rem;
+  color: var(--hmi-text-primary);
+}
+.tp-budget td:last-child {
+  color: var(--hmi-text-muted);
+}
+.tp-budget .is-over td:first-of-type {
+  color: var(--hmi-warning-text);
+}
+.tp-check__cats,
+.tp-check__note {
+  margin: 0.8rem 0 0;
+  font-size: var(--hmi-caption);
+  color: var(--hmi-text-muted);
+  line-height: var(--hmi-lh-body);
+}
+.tp-check__cats {
+  color: var(--hmi-text-secondary);
+}
+
+.mini-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Sheets: memory & group panels, overlaying the trip panel */
+.tp-sheet {
+  position: absolute;
+  left: 1.2rem;
+  right: 1.2rem;
+  top: 9rem;
+  max-height: calc(100% - 10.4rem);
+  overflow-y: auto;
+  padding: 1.6rem 2rem 2rem;
+  border-radius: var(--hmi-radius-large);
+  z-index: 30;
+  animation: fade-up var(--dur-base) var(--ease-out);
+}
+.tp-sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.tp-sheet__head h3 {
+  margin: 0;
+  font-size: var(--hmi-card-heading);
+  font-weight: var(--hmi-weight-medium);
+}
+.tp-sheet__note,
+.tp-sheet__empty {
+  margin: 0.6rem 0 0;
+  font-size: var(--hmi-caption);
+  color: var(--hmi-text-muted);
+  line-height: var(--hmi-lh-body);
+}
+.tp-mem {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+.tp-mem li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem;
+  padding: 0.4rem 0;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-primary);
+}
+.tp-mem li + li {
+  border-top: 0.1rem solid var(--hmi-divider);
+}
+.tp-sheet__clear {
+  margin-top: 0.8rem;
+  color: var(--hmi-danger-text);
+}
+.tp-group__travelers {
+  margin-top: 1.2rem;
+  display: flex;
+  flex-direction: column;
+}
+.tp-group__traveler {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 1.2rem;
+  min-height: 4.4rem;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-primary);
+  border-bottom: 0.1rem solid var(--hmi-divider);
+}
+.tp-group__budget {
+  color: var(--hmi-text-secondary);
+}
+.tp-sheet input,
+.tp-sheet select {
+  font: inherit;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-primary);
+  background: var(--hmi-surface-elevated);
+  border: 0.1rem solid var(--hmi-border-subtle);
+  border-radius: var(--hmi-radius-small);
+  padding: 0.6rem 0.8rem;
+  min-height: 3.6rem;
+}
+.tp-group__budget input {
+  width: 7.2rem;
+  margin-left: 0.3rem;
+}
+.tp-group__add input {
+  width: 100%;
+  margin-top: 0.8rem;
+}
+.tp-group__threshold {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 1.2rem;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-secondary);
+}
+.tp-group__suggest {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.8rem;
+  margin-top: 1.2rem;
+}
+.tp-votes {
+  width: 100%;
+  margin-top: 1.2rem;
+  border-collapse: collapse;
+  font-size: var(--hmi-secondary);
+}
+.tp-votes th {
+  text-align: left;
+  font-weight: var(--hmi-weight-regular);
+  color: var(--hmi-text-muted);
+  padding: 0.4rem 0.4rem 0.4rem 0;
+}
+.tp-votes tbody th {
+  color: var(--hmi-text-primary);
+}
+.tp-votes tbody tr + tr {
+  border-top: 0.1rem solid var(--hmi-divider);
+}
+.tp-votes tr.is-approved th {
+  color: var(--hmi-success-text);
+}
+.tp-vote {
+  min-width: 4.4rem;
+  min-height: 3.6rem;
+  border: 0.1rem solid var(--hmi-border-subtle);
+  border-radius: var(--hmi-radius-small);
+  background: none;
+  font: inherit;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-muted);
+  cursor: pointer;
+}
+.tp-vote--approve {
+  color: var(--hmi-success-text);
+  border-color: var(--hmi-success);
+}
+.tp-vote--not_interested {
+  color: var(--hmi-text-secondary);
+}
+.tp-sheet__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1.2rem;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-secondary);
+}
+.tp-sheet {
+  background: rgba(24, 26, 30, 0.97);
+}
+.tp-sheet select {
+  min-width: 0;
+  width: 100%;
+}
+.tp-group__threshold select {
+  width: auto;
+}
+
+/* ————————————————————————————— Scenic drive card ————————————————————————————— */
+.scenic {
+  margin: 1.4rem 3rem 0 11.5rem;
+}
+.scenic__head {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+}
+.scenic__icon {
+  width: 2.4rem;
+  height: 2.4rem;
+  color: #00b8f5;
+}
+.scenic__title {
+  margin: 0;
+  font-size: var(--hmi-time);
+  font-weight: var(--hmi-weight-semibold);
+}
+.scenic__meta {
+  margin: 0.2rem 0 0;
+  font-size: var(--hmi-body);
+  color: var(--hmi-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.scenic__sub {
+  margin: 1rem 0 0;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-secondary);
+}
+.scenic__warn {
+  margin: 0.6rem 0 0;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-warning, #d59b48);
+}
+.scenic__list {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+.scenic__hl {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 0.8rem;
+  margin: 0 -0.8rem;
+  border-radius: var(--hmi-radius-small);
+}
+.scenic__hl.is-on {
+  background: rgba(0, 184, 245, 0.1);
+}
+.scenic__hl-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  color: var(--hmi-text-primary);
+  font: inherit;
+  font-size: var(--hmi-body);
+  cursor: pointer;
+}
+.scenic__hl-name span {
+  font-size: 1.3rem;
+  color: var(--hmi-text-secondary);
+}
+
+.tp-question {
+  margin: 1rem 3rem 0 11.5rem;
+  padding: 0.8rem 1.2rem;
+  border-radius: var(--hmi-radius-small);
+  background: rgba(213, 155, 72, 0.12);
+  color: var(--hmi-text-primary);
+  font-size: var(--hmi-secondary);
+}
+
+/* ————————————————————————————— Panel hierarchy (header · one-line summary · stops · actions) ————————————————————————————— */
+.trip-panel .tp-head {
+  padding-top: 2.8rem;
+  align-items: center;
+}
+.trip-panel .tp-head .avatar {
+  margin-top: 0;
+}
+.tp-collapse svg {
+  width: 2.4rem;
+  height: 2.4rem;
+}
+.tp-sum {
+  margin: 1.2rem 3rem 0 10.9rem;
+}
+.tp-sum__line {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  padding: 0.6rem 0.6rem 0.6rem 0.6rem;
+  border: 0;
+  border-radius: var(--hmi-radius-small);
+  background: none;
+  color: var(--hmi-text-secondary);
+  font-size: var(--hmi-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+.tp-sum__line:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.tp-sum__line strong {
+  color: var(--hmi-text-primary);
+  font-weight: var(--hmi-weight-medium);
+}
+.tp-sum__text {
+  flex: 1;
+  min-width: 0;
+}
+.tp-sum__line svg {
+  flex: none;
+  width: 1.8rem;
+  height: 1.8rem;
+}
+.tp-sum__warn {
+  color: var(--hmi-warning-text, #e0b66a);
+}
+/* Details never push the stops off screen: bounded, scrolls on its own. */
+.tp-sum__body {
+  max-height: 30rem;
+  overflow-y: auto;
+  padding: 0.4rem 0.6rem 0;
+  scrollbar-width: thin;
+}
+.tp-sum__body .tp-summary__sub {
+  margin: 0 0 0.6rem;
+}
+.tp-sum__body .scenic,
+.tp-sum__body .tp-check {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+/* Open question with its own reply field — never a question without a way to answer. */
+.tp-question {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  margin: 1rem 3rem 0 10.9rem;
+  padding: 1rem 1.2rem;
+  border-radius: var(--hmi-radius-small);
+  background: rgba(213, 155, 72, 0.12);
+  border: 0.1rem solid rgba(213, 155, 72, 0.28);
+}
+.tp-question label {
+  color: var(--hmi-text-primary);
+  font-size: var(--hmi-secondary);
+}
+.tp-question__row {
+  display: flex;
+  gap: 0.8rem;
+}
+.tp-question__row input {
+  flex: 1;
+  min-width: 0;
+  height: 4.2rem;
+  padding: 0 1.2rem;
+  border-radius: var(--hmi-radius-small);
+  border: 0.1rem solid var(--hmi-border-strong);
+  background: var(--hmi-bg-secondary);
+  color: var(--hmi-text-primary);
+  font: inherit;
+  font-size: var(--hmi-body);
+}
+.tp-question__row input:focus {
+  outline: none;
+  border-color: var(--hmi-accent-primary);
+}
+
+.picker__current {
+  margin: 0.2rem 0 0;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-secondary);
+}
+.tp-date {
+  margin: 0.2rem 0 0;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-secondary);
+}
+
+/* ————————————————————————————— Itinerary rows —————————————————————————————
+ * One continuous list: every stop has the same padding in every state (so the timeline never shifts),
+ * a 1 px neutral divider between stops, and the selected stop a slightly lighter graphite fill with a
+ * thin border. Layout is grid/flex only — the photo is a fixed 64 px square in its own column. */
+.stop-card {
+  --card-pad-x: 1.6rem;
+  position: relative;
+  padding: 1.6rem 1.4rem 1.6rem var(--card-pad-x);
+  border: 0.1rem solid transparent;
+  border-radius: 1.2rem;
+  cursor: pointer;
+  min-width: 0;
+  transition: background var(--dur-base) var(--ease-out), border-color var(--dur-base);
+}
+/* divider between stops (not after the last row, not around the selected one) */
+.tp-list > li:not(:last-child) > .stop-card::after {
+  content: "";
+  position: absolute;
+  left: var(--card-pad-x);
+  right: 1.4rem;
+  bottom: -0.1rem;
+  border-bottom: 0.1rem solid rgba(255, 255, 255, 0.09);
+  pointer-events: none;
+}
+.stop-card.is-selected::after,
+.stop-card.is-changed::after,
+.tp-list > li:has(+ li > .stop-card.is-selected) > .stop-card::after {
+  display: none;
+}
+.stop-card:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.stop-card.is-selected {
+  background: var(--hmi-surface-elevated);
+  border-color: transparent;
+}
+.stop-card.is-changed:not(.is-selected) {
+  border-color: rgba(213, 155, 72, 0.45);
+}
+.stop-card--home {
+  cursor: default;
+}
+.stop-card--home:hover {
+  background: transparent;
+}
+.tp-row.is-dragging .stop-card {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--hmi-accent-primary);
+}
+
+/* name + secondary line on the left, 64 px square photo on the right */
+.stop-card__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  column-gap: 1.2rem;
+}
+.stop-card.has-photo .stop-card__main {
+  grid-template-columns: minmax(0, 1fr) 6.4rem;
+}
+.stop-card__main:has(.stop-card__grip) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.stop-card.has-photo .stop-card__main:has(.stop-card__grip) {
+  grid-template-columns: minmax(0, 1fr) 6.4rem auto;
+}
+.stop-card__text {
+  min-width: 0;
+}
+.stop-card__name {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: var(--hmi-weight-medium);
+  line-height: 1.3;
+  letter-spacing: var(--hmi-tracking-tight);
+  color: var(--hmi-text-primary);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.stop-card__when {
+  margin: 0.3rem 0 0;
+  font-size: 1.55rem;
+  line-height: 1.4;
+  color: var(--hmi-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.stop-card__when .dot {
+  color: var(--hmi-text-muted);
+}
+.stop-card__role,
+.stop-card__time {
+  white-space: nowrap;
+}
+.stop-card__req {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.3rem 0 0;
+  font-size: 1.45rem;
+  line-height: 1.4;
+  color: var(--hmi-text-secondary);
+}
+.stop-card__req.is-missing {
+  color: var(--hmi-warning-text);
+}
+.stop-card__thumb {
+  display: block;
+  width: 6.4rem;
+  height: 6.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.8rem;
+  background: var(--hmi-surface-primary);
+  overflow: hidden;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.stop-card__thumb .photo-tile,
+.stop-card__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.stop-card__thumb:focus-visible {
+  outline: 0.2rem solid #fff;
+  outline-offset: 0.2rem;
+}
+.stop-card__grip {
+  width: 3.2rem;
+  height: 3.2rem;
+  cursor: grab;
+  color: var(--hmi-text-secondary);
+  touch-action: none;
+}
+.stop-card__grip:active {
+  cursor: grabbing;
+}
+
+/* one warning at most, under the secondary line */
+.stop-card__warn {
+  margin: 0.6rem 0 0;
+  font-size: 1.45rem;
+  line-height: 1.4;
+  color: var(--hmi-warning-text);
+}
+.stop-card__warn.is-blocker {
+  color: var(--hmi-danger-text);
+}
+.stop-card__note {
+  margin: 0.6rem 0 0;
+  font-size: 1.45rem;
+  color: var(--hmi-text-secondary);
+}
+
+/* expanded: one facts line, optional parking, three actions */
+.stop-card__expand {
+  margin-top: 1.2rem;
+  animation: fade-up var(--dur-base) var(--ease-out);
+}
+/* Expanded facts: price · rating on one line that wraps between items (never inside one, never past
+   the card edge); opening hours on their own line below. */
+.stop-card__expand {
+  min-width: 0;
+  container-type: inline-size; /* the actions follow the card's own width, not the screen's */
+}
+.stop-card__facts {
+  --sep: 1.8rem; /* "·" with equal space on both sides */
+  margin: 0;
+  min-width: 0;
+  overflow: hidden; /* hides the separator of an item that starts a wrapped line */
+  font-size: 1.55rem;
+  line-height: 1.45;
+  color: var(--hmi-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.stop-card__facts-list {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: calc(-1 * var(--sep));
+}
+.stop-card__fact {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  padding-left: var(--sep);
+  overflow-wrap: anywhere;
+}
+.stop-card__fact::before {
+  content: "·";
+  position: absolute;
+  left: 0;
+  width: var(--sep);
+  text-align: center;
+  color: var(--hmi-text-muted);
+}
+.stop-card__count {
+  color: var(--hmi-text-muted);
+}
+.stop-card__hours {
+  margin: 0.2rem 0 0;
+  min-width: 0;
+  font-size: 1.55rem;
+  line-height: 1.45;
+  color: var(--hmi-text-secondary);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.stop-card__rate {
+  color: var(--hmi-text-primary);
+}
+.stop-card__star {
+  margin-left: 0.25rem;
+  color: var(--hmi-text-muted);
+  font-size: 1.2rem;
+}
+.stop-card__parking {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.8rem 0 0;
+  font-size: 1.45rem;
+  color: var(--hmi-text-secondary);
+}
+.stop-card__parking-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Three compact actions sized to their labels; when the card is too narrow they wrap to a second
+   row instead of shrinking or clipping. */
+.stop-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-top: 1.4rem;
+  min-width: 0;
+}
+.stop-card__actions .chip-btn {
+  flex: 0 0 auto;
+  justify-content: center;
+  height: 3.6rem;
+  padding: 0 1.2rem;
+  gap: 0.5rem;
+  font-size: 1.5rem;
+}
+.stop-card__actions .chip-btn svg {
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+/* Not enough width for one row (narrow sidebar): Details across the top, Replace | Parking below. */
+@container (max-width: 30rem) {
+  .stop-card__actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .stop-card__actions .chip-btn {
+    padding: 0 0.8rem;
+  }
+  .stop-card__actions .chip-btn:first-child {
+    grid-column: 1 / -1;
+  }
+}
+/* Very narrow: one button per row, full width. */
+@container (max-width: 21rem) {
+  .stop-card__actions {
+    grid-template-columns: 1fr;
+  }
+}
+.stop-card__edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.2rem;
+  padding-top: 1.2rem;
+  border-top: 0.1rem solid rgba(255, 255, 255, 0.09);
+}
+.stop-card__edit .mini-btn--danger {
+  margin-left: auto;
+}
+.stop-card__dur {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 1.45rem;
+  color: var(--hmi-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.is-muted {
+  color: var(--text-tertiary);
+}
+.sep {
+  opacity: 0.7;
+}
+/* green only for verified "open now" (live Google data) — demo hours stay neutral */
+.is-open {
+  color: var(--text-secondary);
+}
+.is-open.is-verified {
+  color: var(--text-open);
+}
+.is-info {
+  color: var(--text-info);
+}
+
+/* summary stays one line; the "to check" count never breaks across lines */
+.tp-sum {
+  margin-right: 2rem;
+}
+.tp-sum__text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

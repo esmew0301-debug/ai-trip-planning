@@ -1,0 +1,50 @@
+{
+ "source": "OSRM driving (router.project-osrm.org), typical speeds, no live traffic",
+ "measuredAt": "2026-12-04",
+ "candidates": {
+  "point-loma,bay": {
+   "minutes": 43,
+   "km": 31.7
+  },
+  "beaches,point-loma": {
+   "minutes": 38,
+   "km": 29.5
+  },
+  "la-jolla,beaches": {
+   "minutes": 35,
+   "km": 34
+  },
+  "coronado,bay": {
+   "minutes": 61,
+   "km": 52
+  },
+  "la-jolla,beaches,point-loma": {
+   "minutes": 50,
+   "km": 43
+  },
+  "la-jolla,beaches,point-loma,bay": {
+   "minutes": 69,
+   "km": 56.4
+  },
+  "la-jolla,beaches,point-loma,bay,coronado": {
+   "minutes": 89,
+   "km": 74.9
+  },
+  "point-loma": {
+   "minutes": 25,
+   "km": 18.3
+  },
+  "embarcadero,little-italy,balboa": {
+   "minutes": 26,
+   "km": 22
+  },
+  "harbor-island,embarcadero,little-italy,balboa": {
+   "minutes": 33,
+   "km": 26.8
+  },
+  "harbor-island,embarcadero,coronado,little-italy,balboa": {
+   "minutes": 55,
+   "km": 45.9
+  }
+ }
+}

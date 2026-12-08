@@ -1,0 +1,50 @@
+[
+  {
+    "place": "San Diego International Airport",
+    "match": "no match",
+    "photo": "yes",
+    "source": "commons",
+    "rendered": "row thumb + 372×279 details photo",
+    "credit": "GrapefruitSculpin · CC BY-SA 4.0"
+  },
+  {
+    "place": "James Coffee Co.",
+    "match": "James Coffee Co. (6 m)",
+    "photo": "yes",
+    "source": "google",
+    "rendered": "row thumb + 372×248 details photo",
+    "credit": "Mock Author 1"
+  },
+  {
+    "place": "Old Town Mexican Café",
+    "match": "Old Town Mexican Cafe (3 m)",
+    "photo": "yes",
+    "source": "google",
+    "rendered": "row thumb + 372×248 details photo",
+    "credit": "Mock Author 1"
+  },
+  {
+    "place": "Old Town San Diego",
+    "match": "no match",
+    "photo": "yes",
+    "source": "commons",
+    "rendered": "row thumb + 372×210 details photo",
+    "credit": "Bignoisybird · CC BY-SA 3.0"
+  },
+  {
+    "place": "Ocean Beach Pier",
+    "match": "no match",
+    "photo": "yes",
+    "source": "commons",
+    "rendered": "row thumb + 372×279 details photo",
+    "credit": "Alen Ištoković · CC BY 3.0"
+  },
+  {
+    "place": "Mitch's Seafood",
+    "match": "Mitch's Seafood (7 m)",
+    "photo": "yes",
+    "source": "google",
+    "rendered": "row thumb + 372×248 details photo",
+    "credit": "Mock Author 1"
+  }
+]

@@ -1,0 +1,134 @@
+{
+  "base": "http://localhost:3457",
+  "viewport": "1632x940",
+  "at": "2026-12-05T20:25:18.044Z",
+  "results": [
+    {
+      "id": "A",
+      "name": "First load: map + AI orb only — no panel, no route, no stops",
+      "pass": true,
+      "ms": 1649,
+      "note": "0 stops, 0 pins, 0 chips, no origin, no route request; config notice shown"
+    },
+    {
+      "id": "B",
+      "name": "Orb opens the input: plain field, blue border while typing (no glow)",
+      "pass": true,
+      "ms": 1312,
+      "note": "data-state=typing, border rgb(62, 106, 225), no glow"
+    },
+    {
+      "id": "C",
+      "name": "Trip generation in Demo Mode; different inputs → different trips",
+      "pass": true,
+      "ms": 5206,
+      "note": "A: uss-midway, seaport-village, james-coffee | B: coronado-beach, bencotto, sunset-cliffs"
+    },
+    {
+      "id": "Q",
+      "name": "Reload lists the trip in History (never auto-restores); reopening restores it; New trip and Reset return to the empty state",
+      "pass": true,
+      "ms": 4914,
+      "note": "reload → empty + Recent trips; reopening restores; New trip & Reset → empty"
+    },
+    {
+      "id": "D",
+      "name": "Destination selection: card ↔ map marker",
+      "pass": true,
+      "ms": 1535,
+      "note": "card→pin and pin→card agree"
+    },
+    {
+      "id": "E",
+      "name": "Add stop: list, map and route update",
+      "pass": true,
+      "ms": 1751,
+      "note": "added lofty-coffee"
+    },
+    {
+      "id": "F",
+      "name": "Remove stop: list, map and route update",
+      "pass": true,
+      "ms": 1606,
+      "note": "removed sunset-cliffs"
+    },
+    {
+      "id": "G",
+      "name": "Replace the restaurant; other stops unchanged",
+      "pass": true,
+      "ms": 2194,
+      "note": "bencotto → civico-1845"
+    },
+    {
+      "id": "H",
+      "name": "Reorder by drag-and-drop; route follows",
+      "pass": true,
+      "ms": 3511,
+      "note": "drag: la-jolla-cove,civico-1845,lofty-coffee,seaport-village → civico-1845,la-jolla-cove,lofty-coffee,seaport-village; Move up: → la-jolla-cove,civico-1845,lofty-coffee,seaport-village"
+    },
+    {
+      "id": "J",
+      "name": "Save commits, Cancel discards",
+      "pass": true,
+      "ms": 630,
+      "note": "ok"
+    },
+    {
+      "id": "K",
+      "name": "Undo restores the previous valid itinerary",
+      "pass": true,
+      "ms": 572,
+      "note": "back to the design itinerary"
+    },
+    {
+      "id": "I",
+      "name": "Orb edit: 'Move Sunset Cliffs to the last stop' applies directly with Undo",
+      "pass": true,
+      "ms": 3830,
+      "note": "applied directly with Undo; removal asked first and was cancelled"
+    },
+    {
+      "id": "L",
+      "name": "Route failure keeps itinerary and recovers",
+      "pass": true,
+      "ms": 32377,
+      "note": "error shown, list preserved, retry recovered"
+    },
+    {
+      "id": "M",
+      "name": "Confirmation → navigation",
+      "pass": true,
+      "ms": 1652,
+      "note": "ok"
+    },
+    {
+      "id": "N",
+      "name": "Drive simulation: start, advance, arrive, continue",
+      "pass": true,
+      "ms": 5782,
+      "note": "arrived at Bencotto Italian Kitchen, then to La Jolla Cove"
+    },
+    {
+      "id": "P",
+      "name": "Typing stays responsive with map + glass active",
+      "pass": true,
+      "ms": 958,
+      "note": "7.2 ms per keystroke (incl. automation overhead)"
+    },
+    {
+      "id": "O",
+      "name": "Visual states captured for fidelity review",
+      "pass": true,
+      "ms": 4732,
+      "note": "see docs/validation-screens"
+    },
+    {
+      "id": "R",
+      "name": "No-key mode is labelled: exact blockers, no fake photos, no Google claims",
+      "pass": true,
+      "ms": 2653,
+      "note": "status + search return missing_server_key; no-photo state labelled; no illustrations"
+    }
+  ],
+  "consoleErrors": []
+}

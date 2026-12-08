@@ -1,0 +1,31 @@
+{
+  "base": "http://localhost:3457",
+  "at": "2026-12-03T01:12:43.073Z",
+  "mock": false,
+  "status": {
+    "serverKey": false,
+    "mock": false,
+    "places": {
+      "ok": false,
+      "blocker": {
+        "api": "places",
+        "code": "missing_server_key",
+        "message": "Places API (New) is not configured: GOOGLE_MAPS_SERVER_KEY is not set on the server.",
+        "fix": "Add GOOGLE_MAPS_SERVER_KEY to .env.local (see docs/google-maps-setup.md) and restart the server."
+      }
+    },
+    "routes": {
+      "ok": false,
+      "blocker": {
+        "api": "routes",
+        "code": "missing_server_key",
+        "message": "Routes API is not configured: GOOGLE_MAPS_SERVER_KEY is not set on the server.",
+        "fix": "Add GOOGLE_MAPS_SERVER_KEY to .env.local (see docs/google-maps-setup.md) and restart the server."
+      }
+    },
+    "checkedAt": "2026-12-03T01:12:43.096Z"
+  },
+  "places": [],
+  "browser": {},
+  "verdict": "BLOCKED by configuration — places: missing_server_key; routes: missing_server_key"
+}

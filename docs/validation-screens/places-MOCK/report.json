@@ -1,0 +1,296 @@
+{
+  "base": "http://localhost:3458",
+  "at": "2026-12-03T01:11:32.659Z",
+  "mock": true,
+  "status": {
+    "serverKey": true,
+    "mock": true,
+    "places": {
+      "ok": true
+    },
+    "routes": {
+      "ok": true
+    },
+    "checkedAt": "2026-12-03T01:11:32.769Z"
+  },
+  "places": [
+    {
+      "query": "Sunset Cliffs Natural Park",
+      "placeId": "ChIJmockSunsetCliffsNP0001",
+      "name": "Sunset Cliffs Natural Park",
+      "address": "Sunset Cliffs Natural Park (mock address)",
+      "photos": 3,
+      "photoNames": [
+        "places/ChIJmockSunsetCliffsNP0001/photos/MockPhotoRef0abcdefghij",
+        "places/ChIJmockSunsetCliffsNP0001/photos/MockPhotoRef1abcdefghij",
+        "places/ChIJmockSunsetCliffsNP0001/photos/MockPhotoRef2abcdefghij"
+      ],
+      "photoRedirect": {
+        "status": 302,
+        "host": "localhost:3459"
+      },
+      "details": {
+        "rating": 4.6,
+        "reviews": 1234,
+        "hours": "Today 6:00 AM – 10:00 PM",
+        "summary": true,
+        "mapsLink": true
+      }
+    },
+    {
+      "query": "La Jolla Cove",
+      "placeId": "ChIJmockLaJollaCove000002",
+      "name": "La Jolla Cove",
+      "address": "La Jolla Cove (mock address)",
+      "photos": 3,
+      "photoNames": [
+        "places/ChIJmockLaJollaCove000002/photos/MockPhotoRef0abcdefghij",
+        "places/ChIJmockLaJollaCove000002/photos/MockPhotoRef1abcdefghij",
+        "places/ChIJmockLaJollaCove000002/photos/MockPhotoRef2abcdefghij"
+      ],
+      "photoRedirect": {
+        "status": 302,
+        "host": "localhost:3459"
+      },
+      "details": {
+        "rating": 4.6,
+        "reviews": 1234,
+        "hours": "Today 6:00 AM – 10:00 PM",
+        "summary": true,
+        "mapsLink": true
+      }
+    },
+    {
+      "query": "Balboa Park",
+      "placeId": "ChIJmockBalboaPark0000003",
+      "name": "Balboa Park",
+      "address": "Balboa Park (mock address)",
+      "photos": 3,
+      "photoNames": [
+        "places/ChIJmockBalboaPark0000003/photos/MockPhotoRef0abcdefghij",
+        "places/ChIJmockBalboaPark0000003/photos/MockPhotoRef1abcdefghij",
+        "places/ChIJmockBalboaPark0000003/photos/MockPhotoRef2abcdefghij"
+      ],
+      "photoRedirect": {
+        "status": 302,
+        "host": "localhost:3459"
+      },
+      "details": {
+        "rating": 4.6,
+        "reviews": 1234,
+        "hours": "Today 6:00 AM – 10:00 PM",
+        "summary": true,
+        "mapsLink": true
+      }
+    }
+  ],
+  "browser": {
+    "mapEngine": "maplibre",
+    "trip": {
+      "ids": [
+        "ChIJmockSunsetCliffsNP0001",
+        "ChIJmockLaJollaCove000002",
+        "ChIJmockBalboaPark0000003"
+      ],
+      "route": {
+        "provider": "Google Routes API (typical traffic, not live)",
+        "legs": [
+          [
+            1617,
+            4
+          ],
+          [
+            1893,
+            4
+          ]
+        ]
+      }
+    },
+    "detail1": {
+      "detailName": "Sunset Cliffs Natural Park",
+      "photos": [
+        {
+          "ok": true,
+          "w": 800,
+          "src": "http://localhost:3458/api/places/photo?name=places%2FChIJmockSunsetCliffsNP0001%2Fphotos%2FMockPhoto"
+        },
+        {
+          "ok": true,
+          "w": 800,
+          "src": "http://localhost:3458/api/places/photo?name=places%2FChIJmockSunsetCliffsNP0001%2Fphotos%2FMockPhoto"
+        },
+        {
+          "ok": true,
+          "w": 800,
+          "src": "http://localhost:3458/api/places/photo?name=places%2FChIJmockSunsetCliffsNP0001%2Fphotos%2FMockPhoto"
+        }
+      ],
+      "credits": [
+        "Mock Author 1",
+        "Mock Author 2",
+        "Mock Author 3"
+      ],
+      "mapsLink": 1
+    },
+    "detail2": {
+      "detailName": "La Jolla Cove",
+      "photos": [
+        {
+          "ok": true,
+          "w": 800,
+          "src": "http://localhost:3458/api/places/photo?name=places%2FChIJmockLaJollaCove000002%2Fphotos%2FMockPhotoR"
+        },
+        {
+          "ok": true,
+          "w": 800,
+          "src": "http://localhost:3458/api/places/photo?name=places%2FChIJmockLaJollaCove000002%2Fphotos%2FMockPhotoR"
+        },
+        {
+          "ok": true,
+          "w": 800,
+          "src": "http://localhost:3458/api/places/photo?name=places%2FChIJmockLaJollaCove000002%2Fphotos%2FMockPhotoR"
+        }
+      ],
+      "credits": [
+        "Mock Author 1",
+        "Mock Author 2",
+        "Mock Author 3"
+      ],
+      "mapsLink": 1
+    },
+    "detail3": {
+      "detailName": "Balboa Park",
+      "photos": [
+        {
+          "ok": true,
+          "w": 800,
+          "src": "http://localhost:3458/api/places/photo?name=places%2FChIJmockBalboaPark0000003%2Fphotos%2FMockPhotoR"
+        },
+        {
+          "ok": true,
+          "w": 800,
+          "src": "http://localhost:3458/api/places/photo?name=places%2FChIJmockBalboaPark0000003%2Fphotos%2FMockPhotoR"
+        },
+        {
+          "ok": true,
+          "w": 800,
+          "src": "http://localhost:3458/api/places/photo?name=places%2FChIJmockBalboaPark0000003%2Fphotos%2FMockPhotoR"
+        }
+      ],
+      "credits": [
+        "Mock Author 1",
+        "Mock Author 2",
+        "Mock Author 3"
+      ],
+      "mapsLink": 1
+    },
+    "imageResponses": [
+      {
+        "url": "http://localhost:3458/demo/avatar.jpg",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:3458/demo/avatar.jpg",
+        "status": 304
+      },
+      {
+        "url": "http://localhost:3458/api/places/photo?name=places%2FChIJmockLaJollaCove000002%2Fphotos%2FMockPhotoRef0abcdefghij&w=800",
+        "status": 302
+      },
+      {
+        "url": "http://localhost:3459/img/La%20Jolla%20Cove%20%C2%B7%20MockPhotoRef0a",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:3458/api/places/photo?name=places%2FChIJmockBalboaPark0000003%2Fphotos%2FMockPhotoRef0abcdefghij&w=800",
+        "status": 302
+      },
+      {
+        "url": "http://localhost:3458/api/places/photo?name=places%2FChIJmockSunsetCliffsNP0001%2Fphotos%2FMockPhotoRef0abcdefghij&w=800",
+        "status": 302
+      },
+      {
+        "url": "http://localhost:3459/img/Balboa%20Park%20%C2%B7%20MockPhotoRef0a",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:3459/img/Sunset%20Cliffs%20Natural%20Park%20%C2%B7%20MockPhotoRef0a",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:3458/api/places/photo?name=places%2FChIJmockSunsetCliffsNP0001%2Fphotos%2FMockPhotoRef0abcdefghij&w=1200",
+        "status": 302
+      },
+      {
+        "url": "http://localhost:3459/img/Sunset%20Cliffs%20Natural%20Park%20%C2%B7%20MockPhotoRef0a",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:3458/api/places/photo?name=places%2FChIJmockSunsetCliffsNP0001%2Fphotos%2FMockPhotoRef1abcdefghij&w=600",
+        "status": 302
+      },
+      {
+        "url": "http://localhost:3458/api/places/photo?name=places%2FChIJmockSunsetCliffsNP0001%2Fphotos%2FMockPhotoRef2abcdefghij&w=600",
+        "status": 302
+      },
+      {
+        "url": "http://localhost:3459/img/Sunset%20Cliffs%20Natural%20Park%20%C2%B7%20MockPhotoRef1a",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:3459/img/Sunset%20Cliffs%20Natural%20Park%20%C2%B7%20MockPhotoRef2a",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:3458/api/places/photo?name=places%2FChIJmockLaJollaCove000002%2Fphotos%2FMockPhotoRef0abcdefghij&w=1200",
+        "status": 302
+      },
+      {
+        "url": "http://localhost:3458/api/places/photo?name=places%2FChIJmockLaJollaCove000002%2Fphotos%2FMockPhotoRef1abcdefghij&w=600",
+        "status": 302
+      },
+      {
+        "url": "http://localhost:3459/img/La%20Jolla%20Cove%20%C2%B7%20MockPhotoRef0a",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:3458/api/places/photo?name=places%2FChIJmockLaJollaCove000002%2Fphotos%2FMockPhotoRef2abcdefghij&w=600",
+        "status": 302
+      },
+      {
+        "url": "http://localhost:3459/img/La%20Jolla%20Cove%20%C2%B7%20MockPhotoRef1a",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:3459/img/La%20Jolla%20Cove%20%C2%B7%20MockPhotoRef2a",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:3458/api/places/photo?name=places%2FChIJmockBalboaPark0000003%2Fphotos%2FMockPhotoRef0abcdefghij&w=1200",
+        "status": 302
+      },
+      {
+        "url": "http://localhost:3458/api/places/photo?name=places%2FChIJmockBalboaPark0000003%2Fphotos%2FMockPhotoRef1abcdefghij&w=600",
+        "status": 302
+      },
+      {
+        "url": "http://localhost:3459/img/Balboa%20Park%20%C2%B7%20MockPhotoRef0a",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:3458/api/places/photo?name=places%2FChIJmockBalboaPark0000003%2Fphotos%2FMockPhotoRef2abcdefghij&w=600",
+        "status": 302
+      },
+      {
+        "url": "http://localhost:3459/img/Balboa%20Park%20%C2%B7%20MockPhotoRef1a",
+        "status": 200
+      },
+      {
+        "url": "http://localhost:3459/img/Balboa%20Park%20%C2%B7%20MockPhotoRef2a",
+        "status": 200
+      }
+    ],
+    "consoleErrors": []
+  },
+  "verdict": "FAILED — 1 check(s) failed"
+}

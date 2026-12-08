@@ -1,0 +1,1450 @@
+/* ————————————————————————————— AI orb ————————————————————————————— */
+/* The assistant character: a solid, restrained blue disc with two white pill eyes. Same size and place
+ * as before. Flat: no gradient, glow, rim light or reflection; a thin dark edge keeps it legible on
+ * light map tiles. Idle is still; only working states move (the eyes look around, a slow pulse). */
+.ai-orb {
+  position: absolute;
+  left: 150.7rem;
+  top: 6.7rem;
+  width: 6.6rem;
+  height: 6.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 25;
+  isolation: isolate;
+  overflow: visible;
+  background: none;
+  transition: transform var(--dur-fast) var(--ease-press);
+}
+.ai-orb > span,
+.ai-orb__body > span {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.ai-orb__body {
+  overflow: hidden;
+  background: #3560d0;
+  box-shadow:
+    0 0 0 0.1rem rgba(0, 0, 0, 0.55),
+    var(--hmi-shadow-medium);
+  transition: background-color var(--dur-base) var(--ease-out);
+}
+/* decorative layers from the earlier glossy orb: kept in the markup, not drawn */
+.ai-orb__glow,
+.ai-orb__rim,
+.ai-orb__spec {
+  display: none;
+}
+.ai-orb__eyes {
+  inset: auto !important;
+  left: 50% !important;
+  top: 46% !important;
+  display: flex;
+  gap: 1.15rem;
+  transform: translate(-50%, -50%);
+  border-radius: 0 !important;
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+.ai-orb__eye {
+  display: block;
+  width: 0.78rem;
+  height: 1.7rem;
+  border-radius: 99rem;
+  background: #ffffff;
+  transform-origin: 50% 55%;
+  transition: height var(--dur-base) var(--ease-out);
+}
+/* selected / listening: a thin neutral ring, no halo */
+.ai-orb__ring {
+  inset: -0.5rem !important;
+  border: 0.2rem solid rgba(255, 255, 255, 0.55);
+  opacity: 0;
+  transition: opacity var(--dur-base);
+}
+
+.ai-orb:hover:not(:disabled) .ai-orb__body {
+  background: #3d69da;
+}
+.ai-orb:active:not(:disabled) {
+  transform: scale(0.95);
+  transition-duration: 60ms;
+}
+.ai-orb:focus-visible {
+  outline: 0.2rem solid var(--hmi-text-primary);
+  outline-offset: 0.5rem;
+}
+
+/* ready (assistant open, waiting for input) */
+.ai-orb[data-state="ready"] .ai-orb__ring {
+  opacity: 1;
+}
+/* thinking: the eyes look around and blink */
+.ai-orb[data-state="processing"] .ai-orb__eyes {
+  animation: orb-look 2.4s ease-in-out infinite;
+}
+.ai-orb[data-state="processing"] .ai-orb__eye {
+  animation: orb-blink 2.4s ease-in-out infinite;
+}
+/* responding: a slow, small pulse */
+.ai-orb[data-state="responding"] .ai-orb__body {
+  animation: orb-pulse 2s ease-in-out infinite;
+}
+.ai-orb[data-state="confirmation"] .ai-orb__ring {
+  opacity: 1;
+  border-color: rgba(124, 196, 161, 0.7);
+}
+/* error: a red ring and flattened eyes; the body stays blue */
+.ai-orb[data-state="error"] .ai-orb__ring {
+  opacity: 1;
+  border-color: var(--hmi-danger-text);
+}
+.ai-orb[data-state="error"] .ai-orb__eye {
+  height: 0.8rem;
+}
+.ai-orb[data-state="driving"] {
+  cursor: default;
+}
+.ai-orb[data-state="driving"] .ai-orb__body {
+  background: #2c4a98;
+}
+
+@keyframes orb-look {
+  0%,
+  100% {
+    transform: translate(-50%, -50%);
+  }
+  30% {
+    transform: translate(calc(-50% - 0.35rem), -52%);
+  }
+  65% {
+    transform: translate(calc(-50% + 0.35rem), -52%);
+  }
+}
+@keyframes orb-blink {
+  0%,
+  88%,
+  100% {
+    transform: scaleY(1);
+  }
+  93% {
+    transform: scaleY(0.12);
+  }
+}
+@keyframes orb-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-orb__body,
+  .ai-orb__eyes,
+  .ai-orb__eye {
+    animation: none !important;
+  }
+}
+
+/* ————————————————————————————— Assistant prompt ————————————————————————————— */
+.assistant {
+  position: absolute;
+  left: 69rem;
+  top: 9.2rem;
+  width: 75.7rem;
+  padding: 2.2rem 2.4rem 1.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+  z-index: 20;
+}
+.screen:not(.has-panel) .assistant {
+  left: 52rem;
+  width: 90rem;
+}
+.assistant__head {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+}
+.assistant__tabs {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.4rem;
+  border-radius: var(--hmi-radius-medium);
+  background: var(--hmi-bg-secondary);
+  margin-right: auto;
+}
+.assistant__tabs button {
+  border: 0;
+  background: none;
+  padding: 0.8rem 1.6rem;
+  border-radius: var(--hmi-radius-small);
+  font-size: var(--hmi-button);
+  font-weight: var(--hmi-weight-medium);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.assistant__tabs button.is-on {
+  background: var(--hmi-surface-selected);
+  color: var(--text-primary);
+}
+.assistant__tabs button:disabled {
+  cursor: not-allowed;
+}
+.assistant__status {
+  min-height: 0;
+}
+.assistant__status:empty {
+  margin-top: -1.6rem; /* no empty band under the field when there is nothing to say */
+}
+.assistant__status p {
+  margin: 0;
+  font-size: var(--hmi-secondary);
+}
+.assistant__working {
+  color: var(--hmi-accent-text);
+}
+.assistant__error {
+  color: var(--hmi-danger-text);
+}
+.assistant__note {
+  color: var(--text-secondary);
+}
+.assistant__examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+.example-chip {
+  max-width: 100%;
+  padding: 0.8rem 1.4rem;
+  border-radius: var(--hmi-radius-medium);
+  border: 0.1rem solid var(--hmi-border-subtle);
+  background: var(--hmi-surface-primary);
+  font-size: var(--hmi-secondary);
+  text-align: left;
+  color: var(--hmi-text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.example-chip:hover {
+  background: var(--hmi-surface-elevated);
+  color: var(--hmi-text-primary);
+}
+.assistant__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1.2rem;
+}
+.assistant__hint {
+  margin-right: auto;
+  font-size: var(--hmi-secondary);
+  color: var(--text-tertiary);
+}
+
+/* ————————————————————————————— Decision toasts (AI proposal & confirmation) ————————————————————————————— */
+.decision {
+  position: absolute;
+  left: 76rem;
+  top: 8.5rem;
+  width: 58rem;
+  padding: 2.4rem 2.8rem 2rem;
+  z-index: 22;
+}
+.screen:not(.has-panel) .decision {
+  left: 60rem;
+}
+.decision__title {
+  margin: 0;
+  font-size: var(--hmi-card-heading-expanded);
+  font-weight: var(--hmi-weight-semibold);
+  line-height: var(--hmi-lh-heading);
+  letter-spacing: var(--hmi-tracking-tight);
+}
+.decision__summary {
+  margin: 1rem 0 0;
+  font-size: var(--hmi-body);
+  color: var(--hmi-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.decision__details {
+  margin: 0.8rem 0 0;
+  padding-left: 2rem;
+  font-size: var(--hmi-secondary);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.decision__details li + li {
+  margin-top: 0.3rem;
+}
+.decision__delta {
+  color: var(--hmi-accent-text);
+}
+.decision__note {
+  margin: 0.8rem 0 0;
+  font-size: var(--hmi-secondary);
+  color: var(--text-secondary);
+}
+.decision__warn {
+  margin: 0.8rem 0 0;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-warning-text);
+}
+.decision__actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.8rem;
+}
+.decision__dismiss {
+  position: absolute;
+  top: 1.4rem;
+  right: 1.6rem;
+  font-size: var(--hmi-secondary);
+  color: var(--text-secondary);
+}
+
+/* ————————————————————————————— Place detail card ————————————————————————————— */
+/* Hierarchy: name → one large photo → arrival · duration → type · price → why → facts → actions → source. */
+.place-detail {
+  position: absolute;
+  left: 114.7rem;
+  bottom: 17.6rem;
+  width: 40rem;
+  padding: 2.2rem 2.4rem 1rem;
+  font-variant-numeric: tabular-nums;
+  z-index: 15;
+  animation: fade-up var(--dur-base) var(--ease-out);
+}
+.place-detail.is-expanded {
+  bottom: 13.6rem;
+  width: 42rem;
+  left: 112.7rem;
+  max-height: 66rem; /* top stays below the AI orb */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.place-detail.is-expanded::-webkit-scrollbar {
+  display: none;
+}
+.pd-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.pd-title h2 {
+  margin: 0;
+  font-size: var(--hmi-destination);
+  line-height: 1.25;
+  font-weight: var(--hmi-weight-semibold);
+  letter-spacing: var(--hmi-tracking-tight);
+  flex: 1;
+  min-width: 0;
+}
+.pd-close {
+  width: 2.8rem;
+  height: 2.8rem;
+  margin: -0.1rem -0.8rem 0 0;
+  color: var(--text-secondary);
+}
+.pd-close svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.pd-when {
+  margin: 1.2rem 0 0;
+  font-size: var(--hmi-time);
+  font-weight: var(--hmi-weight-medium);
+  line-height: var(--hmi-lh-heading);
+  color: var(--hmi-text-primary);
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+}
+.pd-when .dot {
+  color: var(--text-tertiary);
+}
+.pd-when__stop {
+  margin-left: auto;
+  font-size: var(--hmi-secondary);
+  font-weight: var(--hmi-weight-regular);
+  color: var(--hmi-text-muted);
+}
+.pd-compact .pd-when {
+  margin-top: 0.4rem;
+}
+.pd-kind {
+  margin: 0.4rem 0 0;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-secondary);
+}
+.pd-line {
+  margin: 0.4rem 0 0;
+  font-size: var(--hmi-secondary);
+  line-height: var(--hmi-lh-body);
+  color: var(--hmi-text-secondary);
+}
+.pd-compact {
+  display: flex;
+  align-items: flex-end;
+  gap: 1.4rem;
+  margin-top: 0.2rem;
+}
+.pd-compact__text {
+  flex: 1;
+  min-width: 0;
+}
+.pd-compact__photo {
+  flex: none;
+  width: 12.4rem;
+  height: 8.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--hmi-radius-medium);
+  background: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+/* ——— photos ——— */
+.photo-tile {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 11rem;
+  height: 7.4rem;
+  margin: 0;
+  border-radius: var(--hmi-radius-small);
+  color: var(--hmi-text-muted);
+  background: var(--hmi-surface-primary);
+  box-shadow: inset 0 0 0 0.1rem rgba(255, 255, 255, 0.08);
+  align-self: center;
+  overflow: hidden;
+}
+.photo-tile--photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: opacity var(--dur-slow, 400ms) var(--ease-out), transform 600ms var(--ease-out);
+}
+.photo-tile--photo.is-loading {
+  background: linear-gradient(100deg, var(--hmi-surface-primary) 30%, var(--hmi-surface-elevated) 50%, var(--hmi-surface-primary) 70%) 0 0 / 300% 100%;
+  animation: tile-shimmer 1.4s linear infinite;
+}
+.photo-tile--photo.is-loading img {
+  opacity: 0;
+}
+@keyframes tile-shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-tile--photo.is-loading {
+    animation: none;
+  }
+}
+.photo-tile__credit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 1.4rem 0.8rem 0.4rem;
+  font-size: var(--hmi-caption);
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.86);
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.6));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.photo-tile__credit a {
+  color: inherit;
+  text-decoration: none;
+}
+.photo-tile__credit a:hover {
+  text-decoration: underline;
+}
+.photo-tile__msg {
+  font-size: var(--hmi-caption);
+  color: var(--hmi-text-muted);
+  text-align: center;
+  padding: 0 0.6rem;
+}
+/* No photo: an explicit, neutral state — never a stand-in image. */
+.photo-tile--none {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02));
+  box-shadow: inset 0 0 0 0.1rem rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: var(--hmi-secondary);
+  text-align: center;
+  color: var(--text-tertiary);
+}
+.photo-tile svg {
+  width: 2rem;
+  height: 2rem;
+  opacity: 0.8;
+}
+.photo-tile--compact {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+/* Gallery: one hero + up to two smaller photos, same corner radius, fixed aspect. */
+.pd-photos {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 0.6rem;
+  height: 18rem;
+  margin-top: 1.6rem;
+}
+.pd-photos--n1,
+.pd-photos--none,
+.pd-photos--hero {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+.pd-photos--n2 {
+  grid-template-columns: 2fr 1fr;
+  grid-template-rows: 1fr;
+}
+.pd-photos--none {
+  height: 11rem;
+}
+.pd-photos--none .photo-tile {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--hmi-radius-medium);
+}
+/* one large primary photo; the rest open in the gallery */
+.pd-photos--hero {
+  height: 21rem;
+}
+.pd-photo {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  overflow: hidden;
+  border-radius: 1rem;
+  min-height: 0;
+}
+.pd-photo--hero {
+  grid-row: 1 / -1;
+  border-radius: 1.4rem 0.6rem 0.6rem 1.4rem;
+}
+.pd-photos--n1 .pd-photo--hero,
+.pd-photos--hero .pd-photo--hero {
+  border-radius: var(--hmi-radius-medium);
+}
+.pd-photo:nth-child(2) {
+  border-radius: 0.6rem 1.4rem 0.6rem 0.6rem;
+}
+.pd-photo:nth-child(3) {
+  border-radius: 0.6rem 0.6rem 1.4rem 0.6rem;
+}
+.pd-photos--n2 .pd-photo:nth-child(2) {
+  border-radius: 0.6rem 1.4rem 1.4rem 0.6rem;
+}
+.pd-photo:hover img {
+  transform: scale(1.035);
+}
+.pd-photo:focus-visible {
+  outline: 0.2rem solid var(--accent-route);
+  outline-offset: 0.2rem;
+}
+.pd-photo__more {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 10, 14, 0.5);
+  color: #fff;
+  font: var(--hmi-weight-semibold) var(--hmi-body) / 1 var(--font-ui);
+  pointer-events: none;
+}
+/* on the single hero photo the count is a small label, not a veil over the picture */
+.pd-photos--hero .pd-photo__more {
+  inset: 1rem 1rem auto auto;
+  padding: 0.6rem 1rem;
+  border-radius: var(--hmi-radius-small);
+  background: rgba(11, 13, 17, 0.72);
+  font-size: var(--hmi-secondary);
+  font-weight: var(--hmi-weight-medium);
+}
+.pd-photo .photo-tile__credit {
+  font-size: var(--hmi-caption);
+}
+
+/* ——— text ——— */
+.pd-desc {
+  margin: 0.8rem 0 0;
+  font-size: var(--hmi-secondary);
+  line-height: var(--hmi-lh-body);
+  color: var(--hmi-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* Why the AI put it here: one short sentence, marked with the AI blue — no label, no italics. */
+.pd-why {
+  position: relative;
+  margin: 1.2rem 0 0;
+  padding-left: 1.6rem;
+  font-size: var(--hmi-body);
+  line-height: var(--hmi-lh-body);
+  color: var(--hmi-text-primary);
+}
+.pd-why::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.95rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--hmi-accent-primary);
+}
+.pd-facts {
+  margin: 1.6rem 0 0;
+  padding: 0.4rem 0 0;
+  border-top: 0.1rem solid var(--hmi-divider);
+}
+.pd-facts > div {
+  display: grid;
+  grid-template-columns: 9.4rem 1fr;
+  gap: 1.2rem;
+  padding: 0.8rem 0;
+  font-size: var(--hmi-secondary);
+  line-height: var(--hmi-lh-body);
+}
+.pd-facts > div + div {
+  border-top: 0.1rem solid var(--hmi-divider);
+}
+.pd-facts dt {
+  color: var(--text-tertiary);
+}
+.pd-facts dd {
+  margin: 0;
+  color: var(--hmi-text-primary);
+  min-width: 0;
+}
+.pd-week summary {
+  cursor: pointer;
+  list-style: none;
+}
+.pd-week summary::-webkit-details-marker {
+  display: none;
+}
+.pd-week summary::after {
+  content: " ▾";
+  color: var(--text-tertiary);
+  font-size: 1.2rem;
+}
+.pd-week[open] summary::after {
+  content: " ▴";
+}
+.pd-week ul {
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.pd-blocker {
+  margin: 1rem 0 0;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-warning-text);
+}
+.pd-blocker em {
+  font-style: normal;
+  color: var(--text-secondary);
+}
+.pd-status {
+  margin: 1rem 0 0;
+  font-size: var(--hmi-secondary);
+  color: var(--text-secondary);
+}
+
+/* ——— actions: flat secondary buttons, one accent at most (utility controls are not glass) ——— */
+.pd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hmi-space-2);
+  margin-top: var(--hmi-space-5);
+}
+.pd-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: var(--hmi-control-height);
+  padding: 0 1.8rem;
+  border-radius: var(--hmi-radius-medium);
+  border: 0.1rem solid var(--hmi-border-subtle);
+  background: var(--hmi-surface-elevated);
+  color: var(--hmi-text-primary);
+  font: var(--hmi-weight-medium) var(--hmi-button) / var(--hmi-lh-button) var(--font-ui);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-press);
+}
+.pd-action svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.pd-action:hover {
+  background: var(--hmi-surface-selected);
+  border-color: var(--hmi-border-strong);
+}
+.pd-action:active {
+  transform: scale(0.97);
+}
+.pd-action.is-on {
+  background: var(--hmi-accent-soft);
+  border-color: var(--hmi-accent-primary);
+}
+.pd-action--primary {
+  background: var(--hmi-accent-primary);
+  border-color: transparent;
+  color: var(--hmi-text-on-accent);
+}
+.pd-action--primary:hover {
+  background: var(--hmi-accent-hover);
+  border-color: transparent;
+}
+.pd-action--danger {
+  color: var(--hmi-danger-text);
+}
+.pd-note {
+  margin: 1.4rem 0 0;
+  font-size: 1.4rem;
+  line-height: var(--hmi-lh-body);
+  color: var(--text-tertiary);
+}
+.pd-note--google {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+  align-items: baseline;
+}
+.pd-note--google a {
+  color: var(--hmi-accent-text);
+  font-weight: var(--hmi-weight-medium);
+  font-size: var(--hmi-secondary);
+}
+.pd-gattr {
+  margin: 0.6rem 0 0;
+  text-align: right;
+  font: 500 1rem/1 Roboto, Arial, sans-serif;
+  color: rgba(255, 255, 255, 0.55);
+}
+.pd-toggle {
+  display: block;
+  margin: 0.4rem auto 0;
+  border: 0;
+  background: none;
+  color: var(--hmi-text-muted);
+  cursor: pointer;
+  padding: 0.4rem 1rem;
+  transition: color var(--dur-fast);
+}
+.pd-toggle:hover {
+  color: var(--hmi-text-primary);
+}
+.pd-toggle svg {
+  width: 3.2rem;
+  height: 1.6rem;
+}
+
+/* ——— photo lightbox (inside the vehicle screen) ——— */
+.lightbox {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  background: rgba(4, 6, 10, 0.72);
+  -webkit-backdrop-filter: blur(1.6rem);
+  backdrop-filter: blur(1.6rem);
+  animation: fade-in var(--dur-base) var(--ease-out);
+}
+.lightbox__stage {
+  position: relative;
+  width: 100rem;
+  height: 66rem;
+}
+.lightbox__photo.photo-tile {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--hmi-radius-panel);
+  box-shadow: 0 3rem 8rem rgba(0, 0, 0, 0.6), inset 0 0 0 0.1rem rgba(255, 255, 255, 0.1);
+}
+.lightbox__photo img {
+  object-fit: contain;
+  background: var(--hmi-bg-primary);
+}
+.lightbox__photo .photo-tile__credit {
+  font-size: 1.5rem;
+  padding: 3rem 2.4rem 1.6rem;
+}
+.lightbox__bar {
+  position: absolute;
+  left: 2.4rem;
+  right: 8rem;
+  top: 2rem;
+  display: flex;
+  gap: 1.4rem;
+  align-items: baseline;
+  font-size: 1.6rem;
+  text-shadow: 0 0.1rem 0.6rem rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+.lightbox__title {
+  font-weight: 600;
+}
+.lightbox__count {
+  color: var(--text-secondary);
+}
+.lightbox__nav,
+.lightbox__close {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 5.2rem;
+  height: 5.2rem;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  font: var(--hmi-weight-regular) 3.4rem/1 var(--font-ui);
+  cursor: pointer;
+  background: rgba(30, 32, 38, 0.55);
+  -webkit-backdrop-filter: blur(1.2rem);
+  backdrop-filter: blur(1.2rem);
+  box-shadow: inset 0 0.1rem 0 rgba(255, 255, 255, 0.25), inset 0 0 0 0.1rem rgba(255, 255, 255, 0.1);
+}
+.lightbox__nav {
+  top: calc(50% - 2.6rem);
+}
+.lightbox__nav--prev {
+  left: -7rem;
+}
+.lightbox__nav--next {
+  right: -7rem;
+}
+.lightbox__close {
+  top: 1.4rem;
+  right: 1.4rem;
+  width: 4.4rem;
+  height: 4.4rem;
+  font-size: 2.8rem;
+}
+.lightbox__nav:hover,
+.lightbox__close:hover {
+  background: rgba(60, 64, 72, 0.7);
+}
+
+/* ————————————————————————————— Toast ————————————————————————————— */
+.toast-slot {
+  position: absolute;
+  left: 50%;
+  bottom: 12.6rem;
+  transform: translateX(-50%);
+  z-index: 40;
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem 0.8rem 0.8rem 1.8rem;
+  border-radius: var(--hmi-radius-large);
+  font-size: var(--hmi-secondary);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.toast--error {
+  box-shadow: 0 0 0 0.1rem rgba(232, 33, 39, 0.5), var(--shadow-overlay);
+}
+.toast .text-btn {
+  color: var(--hmi-accent-text);
+  font-weight: var(--hmi-weight-medium);
+  font-size: var(--hmi-secondary);
+}
+.toast__x {
+  color: var(--text-secondary) !important;
+  font-size: 1.8rem !important;
+  line-height: 1;
+}
+.screen.has-panel .toast-slot {
+  left: 96rem;
+  bottom: 17.2rem; /* clear of the map status chip */
+}
+/* with a destination card open, keep the toast in the free map area to its left */
+.screen.has-panel:has(.place-detail) .toast-slot {
+  left: 54rem;
+  transform: none;
+}
+
+/* ————————————————————————————— Navigation HUD ————————————————————————————— */
+.nav-turn {
+  position: absolute;
+  left: 23.3rem;
+  top: 6.8rem;
+  width: 40rem;
+  min-height: 14rem;
+  display: flex;
+  align-items: center;
+  gap: 3rem;
+  padding: 1.6rem 3rem 1.6rem 4.4rem;
+  border-radius: var(--hmi-radius-large);
+  background: var(--hmi-surface-primary);
+  border: 0.1rem solid var(--hmi-border-subtle);
+  box-shadow: var(--hmi-shadow-large);
+  font-variant-numeric: tabular-nums;
+  z-index: 20;
+}
+.nav-turn__icon {
+  width: 6.4rem;
+  height: 6.4rem;
+  flex: none;
+}
+.nav-turn p {
+  margin: 0;
+}
+.nav-turn__dist {
+  font: var(--hmi-weight-semibold) 3.4rem/1.1 var(--font-ui);
+  letter-spacing: var(--hmi-tracking-tight);
+}
+.nav-turn__road {
+  font: var(--hmi-weight-medium) 2.6rem/1.2 var(--font-ui);
+  color: var(--hmi-text-primary);
+  margin-top: 0.6rem !important;
+  max-width: 24rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nav-turn__road.is-long {
+  /* Long street names: smaller, up to two lines instead of an ellipsis after a few letters. */
+  font-size: 2.2rem;
+  line-height: 1.2;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.nav-turn__instr {
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-secondary);
+  margin-top: 0.4rem !important;
+  max-width: 23rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nav-eta {
+  position: absolute;
+  left: 115.7rem;
+  top: 72.6rem;
+  width: 42rem;
+  height: 8.8rem;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  column-gap: 4rem;
+  padding: 0 2.6rem;
+  border-radius: var(--hmi-radius-large);
+  background: var(--hmi-surface-primary);
+  border: 0.1rem solid var(--hmi-border-subtle);
+  box-shadow: var(--hmi-shadow-large);
+  font: var(--hmi-weight-medium) 2.6rem/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  z-index: 20;
+}
+.nav-eta strong {
+  font-size: 3.4rem;
+  font-weight: var(--hmi-weight-semibold);
+  text-align: right;
+}
+.nav-eta__to {
+  position: absolute;
+  left: 2.6rem;
+  top: -2.6rem;
+  font: var(--hmi-weight-medium) var(--hmi-secondary)/1 var(--font-ui);
+  color: var(--hmi-text-secondary);
+  text-shadow: 0 0.1rem 0.4rem #000;
+  white-space: nowrap;
+}
+.nav-controls {
+  position: absolute;
+  left: 20.6rem;
+  top: 73.4rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.8rem;
+  border-radius: var(--hmi-radius-large);
+  z-index: 20;
+}
+.nav-controls__label {
+  padding: 0 1rem 0 1.2rem;
+  font-size: var(--hmi-secondary);
+  font-weight: var(--hmi-weight-medium);
+  color: var(--text-tertiary);
+}
+.nav-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: var(--hmi-control-height);
+  padding: 0 1.8rem;
+  border-radius: var(--hmi-radius-medium);
+  border: 0.1rem solid var(--hmi-border-subtle);
+  background: var(--hmi-surface-elevated);
+  font-size: var(--hmi-button);
+  font-weight: var(--hmi-weight-medium);
+  cursor: pointer;
+}
+.nav-ctl svg {
+  width: 1.8rem;
+  height: 1.8rem;
+}
+.nav-ctl:hover:not(:disabled) {
+  background: var(--hmi-surface-selected);
+}
+.nav-ctl:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.nav-ctl--primary {
+  background: var(--hmi-accent-primary);
+  border-color: transparent;
+  color: var(--hmi-text-on-accent);
+}
+.nav-ctl--primary:hover:not(:disabled) {
+  background: var(--hmi-accent-hover);
+}
+.nav-ctl--end {
+  color: var(--hmi-danger-text);
+}
+.nav-arrive {
+  position: absolute;
+  left: 66rem;
+  top: 8rem;
+  width: 60rem;
+  padding: 2.4rem 2.8rem 2rem;
+  z-index: 22;
+}
+.nav-arrive h2 {
+  margin: 0.4rem 0 0;
+  font-size: var(--hmi-destination);
+  font-weight: var(--hmi-weight-semibold);
+  line-height: 1.25;
+}
+.nav-arrive__kicker {
+  margin: 0;
+  font-size: var(--hmi-secondary);
+  font-weight: var(--hmi-weight-medium);
+  color: var(--hmi-text-secondary);
+}
+.nav-arrive__sub {
+  margin: 0.8rem 0 0;
+  font-size: var(--hmi-body);
+  color: var(--text-secondary);
+}
+.nav-arrive button {
+  white-space: nowrap;
+}
+.nav-arrive .decision__actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 0.8rem;
+}
+.nav-alert {
+  position: absolute;
+  left: 112rem;
+  top: 18rem;
+  width: 42rem;
+  padding: 2.4rem 2.6rem;
+  z-index: 23;
+  font-size: var(--hmi-body);
+  line-height: var(--hmi-lh-body);
+}
+.nav-alert p {
+  margin: 0 0 0.8rem;
+}
+.nav-alert .muted {
+  font-size: var(--hmi-secondary);
+}
+.nav-alert__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.8rem;
+  margin-top: 1.4rem;
+}
+.screen.is-navigating .place-detail {
+  display: none;
+}
+
+/* Practical facts (price · booking · wait) — every value shows its source */
+.pd-facts--practical {
+  margin-top: 0.4rem;
+}
+.pd-cost,
+.pd-src {
+  display: block;
+}
+.pd-src {
+  margin-top: 0.2rem;
+  font-size: var(--hmi-caption);
+  color: var(--text-tertiary);
+}
+.pd-link {
+  display: inline-block;
+  margin-top: 0.4rem;
+  color: var(--hmi-accent-text);
+  font-weight: var(--hmi-weight-medium);
+  text-decoration: none;
+}
+.pd-queue {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  color: var(--hmi-text-secondary);
+}
+.pd-queue input {
+  width: 6.4rem;
+  min-height: 3.6rem;
+  padding: 0.4rem 0.8rem;
+  font: inherit;
+  color: var(--hmi-text-primary);
+  background: var(--hmi-surface-elevated);
+  border: 0.1rem solid var(--hmi-border-subtle);
+  border-radius: var(--hmi-radius-small);
+}
+
+/* ————————————————————————————— Minimal assistant (zero-learning) ————————————————————————————— */
+.assistant__title {
+  flex: 1;
+  margin: 0;
+  font-size: 2.4rem;
+  line-height: 1.25;
+  font-weight: var(--hmi-weight-semibold);
+  letter-spacing: var(--hmi-tracking-tight);
+}
+.assistant__row {
+  display: flex;
+  align-items: stretch;
+  gap: 1rem;
+}
+.assistant__field {
+  flex: 1;
+  min-width: 0;
+}
+.assistant__source {
+  margin: -0.4rem 0 0;
+  font-size: 1.3rem;
+  color: var(--hmi-text-muted);
+}
+/* no search icon in the AI field, so no icon indent */
+.assistant .glass-field--compact input {
+  padding-left: 1.8rem;
+}
+
+/* ————————————————————————————— Parking panel ————————————————————————————— */
+.parking-panel {
+  bottom: 13.6rem;
+  max-height: 66rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.pk-note {
+  margin: 1.2rem 0 0;
+  color: var(--hmi-text-secondary);
+  font-size: var(--hmi-body);
+}
+.pk-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 1.2rem;
+}
+.pk-head__text {
+  min-width: 0;
+}
+.pk-name {
+  margin: 0;
+  font-size: var(--hmi-time);
+  font-weight: var(--hmi-weight-medium);
+  line-height: 1.25;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.pk-name__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pk-for {
+  margin: 0.3rem 0 0;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-secondary);
+}
+/* one small yellow star marks the recommendation — no badges */
+.pk-star {
+  color: #d9b75f;
+  font-size: 1.4rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+/* primary facts: three equal columns, value over label */
+.pk-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 1.6rem 0 0;
+  padding: 1.2rem 0;
+  border-top: 0.1rem solid rgba(255, 255, 255, 0.09);
+  border-bottom: 0.1rem solid rgba(255, 255, 255, 0.09);
+}
+.pk-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.pk-stats > div + div {
+  padding-left: 1.4rem;
+  border-left: 0.1rem solid rgba(255, 255, 255, 0.09);
+}
+.pk-stats dt {
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-secondary);
+}
+.pk-stats dd {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: var(--hmi-weight-medium);
+  color: var(--hmi-text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pk-stats.is-full > div:first-child dd {
+  color: var(--hmi-warning, #d59b48);
+}
+.pk-est {
+  font-size: 1.3rem;
+  font-weight: var(--hmi-weight-regular, 400);
+  color: var(--hmi-text-secondary);
+}
+.pk-secondary {
+  margin: 1rem 0 0;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-secondary);
+}
+.pk-secondary:empty {
+  display: none;
+}
+.pk-reason {
+  margin: 0.4rem 0 0;
+  font-size: var(--hmi-secondary);
+  color: var(--hmi-text-secondary);
+}
+.pk-list {
+  list-style: none;
+  margin: 1.2rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+.pk-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.8rem 1rem;
+  border-radius: var(--hmi-radius-small);
+  background: transparent;
+  border: 0;
+  color: var(--hmi-text-primary);
+  font: inherit;
+  font-size: var(--hmi-secondary);
+  text-align: left;
+  cursor: pointer;
+}
+.pk-row:hover,
+.pk-row.is-on {
+  background: rgba(255, 255, 255, 0.07);
+}
+.pk-row.is-full {
+  color: var(--hmi-text-secondary);
+}
+.pk-row__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.pk-row__meta {
+  color: var(--hmi-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.pk-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 1.2rem;
+  margin-top: 1.6rem;
+}
+
+/* ————————————————————————————— Good to know ————————————————————————————— */
+.pd-gtk {
+  margin-top: 1.4rem;
+  padding-top: 1.2rem;
+  border-top: 0.1rem solid var(--hmi-border-subtle);
+}
+.pd-gtk h3 {
+  margin: 0 0 0.4rem;
+  font-size: var(--hmi-secondary);
+  font-weight: var(--hmi-weight-semibold);
+  color: var(--hmi-text-secondary);
+  text-transform: none;
+}
+.pd-gtk dd.is-conflict,
+.pd-gtk-line.is-conflict {
+  color: var(--hmi-warning, #d59b48);
+}
+.pd-gtk dd.is-unknown {
+  color: var(--hmi-text-secondary);
+}
+
+/* ————————————————————————————— Driving ————————————————————————————— */
+.nav-recenter {
+  position: absolute;
+  right: 4rem;
+  top: 73.4rem;
+  padding: 1rem 1.8rem;
+  border-radius: var(--hmi-radius-large);
+  color: var(--hmi-text-primary);
+  font: var(--hmi-weight-medium) var(--hmi-body) / 1 var(--font-ui);
+  border: 0;
+  cursor: pointer;
+  z-index: 20;
+}
+.nav-controls {
+  opacity: 0.82;
+}
+
+/* Empty homepage: the orb's panel sits beside the orb; no left panel exists yet. */
+.screen.is-empty .assistant {
+  left: 72rem;
+  width: 74rem;
+}
+/* Trip history: a plain list, 1px dividers, title + one meta line. */
+.trip-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.trip-history li + li {
+  border-top: 0.1rem solid var(--hmi-divider);
+}
+.trip-history__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 5.6rem;
+  justify-content: center;
+  padding: 0.9rem 1.2rem;
+  border: 0;
+  border-radius: var(--hmi-radius-small);
+  background: none;
+  color: var(--hmi-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast);
+}
+.trip-history__item:not(:disabled):hover {
+  background: var(--hmi-surface-elevated);
+}
+.trip-history__item:disabled {
+  cursor: default;
+}
+.trip-history__item:not(:disabled):active {
+  background: var(--hmi-surface-selected);
+}
+.trip-history__title {
+  max-width: 100%;
+  font-size: 1.7rem;
+  font-weight: var(--hmi-weight-medium);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.trip-history__meta {
+  font-size: 1.45rem;
+  line-height: 1.35;
+  color: var(--hmi-text-secondary);
+}
+.trip-history__current {
+  color: var(--hmi-accent-primary);
+}
+.trip-history__new {
+  margin: 0.4rem 0 0.6rem;
+}
+.assistant__recent {
+  margin: 0 -1.2rem; /* rows' hover fill reaches the panel padding; text stays aligned with the field */
+}
+.assistant__recent-title {
+  margin: 0 1.2rem 0.4rem;
+  font-size: 1.4rem;
+  font-weight: var(--hmi-weight-medium);
+  color: var(--hmi-text-secondary);
+}
+/* With the Replace / Add sheet open, keep the toast in the free map area to its right. */
+.screen.has-panel:has(.picker) .toast-slot {
+  left: 127rem;
+}
+.pk-row__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pk-row__meta {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

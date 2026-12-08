@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+.env*.local
+.env
+docs/validation-screens/tmp/
+.DS_Store
+docs/validation-screens/photos-3d/rec/
+
+# design reference material (local only, not published)
+docs/references/

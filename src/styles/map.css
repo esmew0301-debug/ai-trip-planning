@@ -1,0 +1,507 @@
+.map-shell,
+.map-canvas {
+  position: absolute;
+  inset: 0;
+}
+.map-canvas--loading {
+  background: var(--map-bg);
+}
+.map-error {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 50rem;
+  padding: 1.6rem 2rem;
+  border-radius: var(--hmi-radius-medium);
+  background: var(--hmi-surface-primary);
+  font-size: var(--hmi-secondary);
+  text-align: center;
+}
+.maplibregl-canvas:focus-visible {
+  outline: none;
+}
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background: rgba(11, 13, 17, 0.7) !important;
+  color: var(--hmi-text-muted);
+  margin: 0 1.6rem 1.4rem 0 !important;
+}
+.maplibregl-ctrl-attrib.maplibregl-compact a {
+  color: var(--hmi-text-secondary);
+}
+.maplibregl-ctrl-attrib-button {
+  filter: invert(0.85);
+}
+
+/* ——— markers ——— */
+.mk {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+button.mk {
+  cursor: pointer;
+}
+button.mk:focus-visible {
+  outline: none;
+}
+button.mk:focus-visible > div {
+  outline: 0.2rem solid #fff;
+  outline-offset: 0.3rem;
+  border-radius: 0.6rem;
+}
+.mk-pin {
+  position: relative;
+  width: 2.5rem;
+  height: 3.4rem;
+  color: var(--pin-red);
+  transform-origin: 50% 100%;
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    opacity var(--dur-base) var(--ease-out),
+    filter var(--dur-base) var(--ease-out);
+}
+.mk-pin svg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0.3rem 0.4rem rgba(0, 0, 0, 0.5));
+}
+/* Contact shadow only: ~10% black, small and feathered, centred under the pin tip (no halo). */
+.mk-pin__glow {
+  position: absolute;
+  left: 50%;
+  bottom: -0.45rem;
+  width: 2.6rem;
+  height: 0.9rem;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.05) 60%, transparent);
+  pointer-events: none;
+}
+.mk-pin:hover {
+  transform: scale(1.1);
+}
+.mk-pin.is-selected {
+  transform: scale(1.45);
+}
+/* Unrelated stops step back while one is selected. */
+.mk-pin.is-dim {
+  opacity: 0.5;
+  filter: saturate(0.55);
+  transform: scale(0.88);
+}
+.mk-pin.is-dim .mk-pin__glow {
+  opacity: 0;
+}
+/* One short bounce when a pin becomes selected. Only the drawn pin moves — the marker element
+ * (and so its geographic anchor) stays put. The pin markup is rebuilt when its class changes,
+ * so this plays once per selection, never continuously. */
+.mk-pin.is-selected svg {
+  animation: pin-bounce 260ms var(--ease-out) 1;
+}
+@keyframes pin-bounce {
+  0% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-0.55rem);
+  }
+  80% {
+    transform: translateY(0.05rem);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mk-pin.is-selected svg {
+    animation: none;
+  }
+}
+/* Selected: larger, with a thin light edge to separate it from the map — no coloured glow. */
+.mk-pin.is-selected svg {
+  filter: drop-shadow(0 0 0.08rem rgba(255, 255, 255, 0.9)) drop-shadow(0 0.3rem 0.4rem rgba(0, 0, 0, 0.5));
+}
+/* Changed in the draft: a small static amber contact mark, not a pulsing glow. */
+.mk-pin.is-changed .mk-pin__glow {
+  background: radial-gradient(closest-side, rgba(213, 155, 72, 0.55), rgba(213, 155, 72, 0.2) 70%, transparent);
+}
+.mk-label {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: var(--hmi-secondary);
+  font-weight: var(--hmi-weight-medium);
+  color: var(--hmi-text-primary);
+  text-shadow: 0 0 0.4rem #000, 0 0 0.8rem rgba(0, 0, 0, 0.9), 0 0.1rem 0.2rem #000;
+  pointer-events: none;
+}
+.mk-pin.is-selected .mk-label {
+  font-size: 1.15rem; /* ×1.45 scale ≈ 1.6rem */
+}
+.mk-origin {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--hmi-accent-primary);
+  border: 0.3rem solid #fff;
+  box-shadow: 0 0.2rem 0.6rem rgba(0, 0, 0, 0.55);
+}
+/* Leg duration label: dark graphite tag with a route-coloured edge — readable, not a second accent. */
+.mk-chip {
+  position: relative;
+  padding: 0.5rem 1rem 0.55rem;
+  border-radius: var(--hmi-radius-small);
+  background: var(--accent-chip);
+  border-left: 0.3rem solid var(--hmi-route-primary);
+  color: var(--hmi-text-primary);
+  font: var(--hmi-weight-semibold) 1.6rem/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: var(--hmi-shadow-small);
+  pointer-events: none;
+}
+.mk-chip::after {
+  content: "";
+  position: absolute;
+  left: 0.2rem;
+  bottom: -0.9rem;
+  border-left: 0.2rem solid transparent;
+  border-right: 1.2rem solid transparent;
+  border-top: 1.1rem solid var(--accent-chip);
+  transform: skewX(-12deg);
+}
+.mk-chip.is-fixture {
+  background: var(--hmi-surface-selected);
+}
+.mk-chip.is-fixture::after {
+  border-top-color: var(--hmi-surface-selected);
+}
+.mk-cand {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.mk-cand__dot {
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--c-orange);
+  box-shadow: inset 0 0 0 0.8rem var(--c-orange), inset 0 0 0 1.4rem #2b2010, 0 0.3rem 0.6rem rgba(0, 0, 0, 0.5);
+}
+.mk-cand__label {
+  padding: 0.5rem 1.4rem;
+  border-radius: var(--hmi-radius-small);
+  background: var(--hmi-surface-primary);
+  border: 0.1rem solid var(--hmi-border-strong);
+  color: var(--hmi-text-primary);
+  font-size: var(--hmi-secondary);
+  font-weight: var(--hmi-weight-medium);
+  white-space: nowrap;
+}
+.mk-cand.is-active .mk-cand__label {
+  background: var(--hmi-surface-elevated);
+  border-color: var(--c-orange);
+  color: var(--hmi-text-primary);
+}
+.mk-cand.is-active .mk-cand__dot {
+  transform: rotate(-45deg) scale(1.2);
+}
+/* Parking (shown only on request): neutral graphite marker with a white P. */
+.mk-parking {
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: var(--hmi-radius-small);
+  background: var(--hmi-surface-selected);
+  border: 0.15rem solid rgba(255, 255, 255, 0.8);
+  color: #fff;
+  font: var(--hmi-weight-semibold) 1.5rem/1 var(--font-ui);
+  box-shadow: var(--hmi-shadow-small);
+}
+.mk-car {
+  width: 4.6rem;
+  height: 5.2rem;
+}
+.mk-car svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0.4rem 0.6rem rgba(0, 0, 0, 0.6));
+}
+
+/* ——— small map utilities ——— */
+.map-zoom {
+  position: absolute;
+  left: 155rem;
+  top: 39rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  z-index: 8;
+}
+.map-zoom .icon-btn {
+  width: 3.4rem;
+  height: 3.4rem;
+  border-radius: var(--hmi-radius-small);
+  background: var(--hmi-surface-primary);
+  border: 0.1rem solid var(--hmi-border-subtle);
+  font-size: 2rem;
+  line-height: 1;
+}
+.route-status {
+  position: absolute;
+  top: 5.8rem;
+  left: 106.8rem;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.6rem 1.4rem;
+  border-radius: var(--hmi-radius-small);
+  background: var(--hmi-surface-primary);
+  border: 0.1rem solid var(--hmi-border-subtle);
+  font-size: var(--hmi-secondary);
+  white-space: nowrap;
+  z-index: 9;
+  animation: fade-up var(--dur-base) var(--ease-out);
+}
+.route-status--error {
+  border-color: rgba(232, 33, 39, 0.55);
+  color: var(--hmi-danger-text);
+}
+.route-status--muted {
+  color: var(--text-secondary);
+}
+.screen:not(.has-panel) .route-status {
+  left: 88rem;
+}
+
+/* ——— Google Maps configuration notice (truthful no-key state) ——— */
+.gcfg {
+  position: absolute;
+  left: 58rem;
+  top: 7.2rem;
+  width: 56rem;
+  padding: 2rem 2.4rem 1.8rem;
+  z-index: 12;
+  font-size: var(--hmi-secondary);
+  line-height: var(--hmi-lh-body);
+  animation: fade-up var(--dur-base) var(--ease-out);
+}
+.screen:not(.has-panel) .gcfg {
+  left: 24rem;
+}
+.gcfg header {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.2rem;
+}
+.gcfg h2 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--hmi-time);
+  font-weight: var(--hmi-weight-semibold);
+  line-height: var(--hmi-lh-heading);
+  letter-spacing: var(--hmi-tracking-tight);
+}
+.gcfg p {
+  margin: 0.8rem 0 0;
+  color: var(--text-secondary);
+}
+.gcfg strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.gcfg-list {
+  list-style: none;
+  margin: 1.2rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.gcfg-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.8rem 1.2rem;
+  border-radius: var(--hmi-radius-small);
+  background: var(--hmi-surface-primary);
+  border: 0.1rem solid var(--hmi-border-subtle);
+}
+.gcfg-list em {
+  font-style: normal;
+  font-size: 1.4rem;
+  font-weight: var(--hmi-weight-medium);
+  color: var(--hmi-warning-text);
+}
+.gcfg-list li {
+  flex-wrap: wrap;
+}
+.gcfg-list li.is-bad em {
+  color: var(--hmi-danger-text);
+}
+.gcfg-why {
+  flex-basis: 100%;
+  margin: 0.6rem 0 0 !important;
+  font-size: 1.4rem;
+  line-height: 1.45;
+}
+.gcfg-why a {
+  color: var(--hmi-accent-text);
+}
+.gcfg-why code {
+  display: block;
+  margin-top: 0.4rem;
+  white-space: normal;
+  word-break: break-word;
+  color: var(--text-tertiary);
+}
+.gcfg-list li.is-ok em {
+  color: var(--text-open);
+}
+.gcfg-foot {
+  font-size: 1.4rem;
+}
+.gcfg code {
+  font-size: 1.4rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.4rem;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+.gcfg-chip {
+  position: absolute;
+  left: 56rem;
+  top: 77.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.6rem 1.4rem;
+  border-radius: var(--hmi-radius-small);
+  border: 0.1rem solid var(--hmi-border-subtle);
+  background: var(--hmi-surface-primary);
+  color: var(--text-secondary);
+  font: var(--hmi-weight-medium) 1.4rem/1 var(--font-ui);
+  cursor: pointer;
+  z-index: 9;
+}
+.screen:not(.has-panel) .gcfg-chip {
+  left: 19rem;
+}
+.gcfg-dot {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--hmi-warning);
+}
+
+/* ————————————————————————————— Parking markers ————————————————————————————— */
+.mk-parking {
+  position: relative;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+.mk-parking.is-active {
+  width: 3.4rem;
+  height: 3.4rem;
+  font-size: 1.7rem;
+  background: #2b5bd7;
+  border-color: #fff;
+  animation: pin-bounce 300ms var(--ease-out) 1; /* one subtle bounce on focus */
+}
+.mk-parking.is-dim {
+  opacity: 0.45;
+}
+.mk-parking.is-full {
+  background: #3a3d44;
+  border-color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.6);
+}
+.mk-parking.is-assigned {
+  width: 2.2rem;
+  height: 2.2rem;
+  font-size: 1.2rem;
+  background: #2b5bd7;
+  border-width: 0.1rem;
+}
+/* Recommended option: a small yellow star — no glow, no badge. */
+.mk-parking__star {
+  position: absolute;
+  top: -0.9rem;
+  right: -0.9rem;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: #d9b75f;
+  text-shadow: 0 0 0.2rem rgba(0, 0, 0, 0.9);
+}
+
+/* ————————————————————————————— Scenic highlights ————————————————————————————— */
+.mk-hl {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+.mk-hl__dot {
+  width: 1.2rem;
+  height: 1.2rem;
+  transform: rotate(45deg);
+  border-radius: 0.2rem;
+  background: #e6e8eb;
+  border: 0.15rem solid #0b0d10;
+  box-shadow: var(--hmi-shadow-small);
+}
+.mk-hl.is-active .mk-hl__dot {
+  width: 1.6rem;
+  height: 1.6rem;
+  background: #00b8f5;
+  animation: pin-bounce 300ms var(--ease-out) 1;
+}
+.mk-hl.is-dim {
+  opacity: 0.5;
+}
+.mk-hl__label {
+  padding: 0.3rem 0.8rem;
+  border-radius: 0.6rem;
+  background: rgba(17, 19, 24, 0.86);
+  color: var(--hmi-text-primary);
+  font: var(--hmi-weight-medium) 1.4rem/1.2 var(--font-ui);
+  white-space: nowrap;
+}
+
+.map-zoom__view {
+  font-size: 1.3rem !important;
+  font-weight: var(--hmi-weight-semibold);
+  letter-spacing: 0.02em;
+  margin-bottom: 0.6rem;
+}
+.map-zoom__view[aria-pressed="true"] {
+  color: #00b8f5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-parking.is-active,
+  .mk-hl.is-active .mk-hl__dot {
+    animation: none;
+  }
+}
+
+/* Wider itinerary rail (stop names) and the empty homepage (no rail at all). */
+.screen:not(.has-panel) .gcfg-chip {
+  left: 25rem;
+}
+.screen:not(.has-panel) .gcfg {
+  left: 25rem;
+}
+.screen.is-empty .gcfg-chip,
+.screen.is-empty .gcfg {
+  left: 4.6rem;
+}
